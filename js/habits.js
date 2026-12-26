@@ -24,14 +24,15 @@ export const ideas = () => ({ head: head('Ideas', '', '#/habits'), main: h`<div 
 A.ideagroup = d => { ui.ideas = d.g; refresh(); $('#main').scrollTop = 0; };
 
 // ---- today's Marcus Aurelius ----
-const passage = k => { const [id, text] = PASSAGES[C.passageIndex(k, PASSAGES.length)], [b, s] = id.split('.'); return { text, ref: `Meditations, book ${b}, section ${s}` }; };
-const stoicCard = () => h`<button class="card stoic" data-act="stoic"><span class="wi">${icon('book')}<b>Marcus Aurelius</b></span><q class="read">${passage(today()).text}</q><small>Read today’s text</small>${icon('next')}</button>`;
+const passage = k => { const [id, text, rule] = PASSAGES[C.passageIndex(k, PASSAGES.length)], [b, s] = id.split('.'); return { text, rule, ref: `Meditations, book ${b}, section ${s}` }; };
+const stoicCard = () => h`<section class="card stoic"><button class="open" data-act="stoic"><span class="wi">${icon('book')}<b>Marcus Aurelius</b></span><q class="read">${passage(today()).text}</q><small>Read today’s text and principle</small></button><button class="xx" data-act="stoicoff" aria-label="Hide until tomorrow">${icon('x')}</button></section>`;
 export function stoic() {
   const t = today(), k = ui.stoic && ui.stoic < t ? ui.stoic : t, p = passage(k);
-  return { head: head('Marcus Aurelius', '', '#/habits'), main: h`<section class="card pad"><div class="card-h"><h2>${k === t ? 'Today' : fmt(k, { long: 1 })}</h2></div><hr><blockquote class="read big">${p.text}</blockquote><p class="note">${p.ref}</p></section><p class="note">Translated by George Long, 1862. In his older English, thou and thee mean you, and thy means your.</p>`,
+  return { head: head('Marcus Aurelius', '', '#/habits'), main: h`<section class="card pad"><div class="card-h"><h2>${k === t ? 'Today' : fmt(k, { long: 1 })}</h2></div><hr><blockquote class="read big">${p.text}</blockquote><p class="note">${p.ref}</p><div class="rule"><h3>${k === t ? 'Live by this today' : 'The principle of that day'}</h3><p class="read">${p.rule}</p></div></section><p class="note">Translated by George Long, 1862. In his older English, thou and thee mean you, and thy means your. The principle is a modern takeaway written for this app, not a quote.</p>`,
     foot: h`<div class="row2 pn"><button class="btn" data-act="stoicday" data-k="${C.add(k, -1)}">${icon("back")}Earlier</button><button class="btn" data-act="stoicday" data-k="${C.add(k, 1)}" ${k === t ? raw('disabled') : ''}>Later${icon("next")}</button></div>` };
 }
 A.stoic = () => { ui.stoic = null; go('#/stoic'); };
+A.stoicoff = () => { mutate(() => { S.stoicOff = today(); }); toast('Hidden until tomorrow', ['Undo', () => mutate(() => { S.stoicOff = ''; })]); };
 A.stoicday = d => { ui.stoic = d.k; refresh(); $('#main').scrollTop = 0; };
 A.hideideas = () => { mutate(() => { S.hideIdeas = true; }); toast('Hidden. Find them again under New habit.'); };
 A.addidea = d => { for (const g of C.IDEAS) { const it = g.items.find(i => i[0] === d.name); if (!it || C.hasIdea(S, d.name)) continue;
@@ -81,7 +82,7 @@ export function habits() {
     ${ui.q !== null ? h`<input class="field" id="q" type="search" placeholder="Search habits" value="${ui.q}" data-live="q" aria-label="Search habits">` : ''}
     ${fz ? h`<button class="card banner" data-act="go" data-to="#/settings/freeze">${icon('snow')}<span>Streaks are frozen</span>${icon('next')}</button>` : ''}
     ${!S.hideSetup && n < 4 ? h`<div class="card setup">${P.on && P.in.home ? pet(S, t, { size: 40 }) : ''}<button class="su" data-act="go" data-to="#/settings/setup"><span>Complete setup</span><span class="bar"><i style="width:${n * 25}%"></i></span></button><div><button class="xx" data-act="hidesetup" aria-label="Hide setup">${icon('x')}</button><b>${n}/4</b></div></div>` : P.on && P.in.home && C.active(S).length ? h`<div class="stroll">${pet(S, t, { size: 40, mood: pr.all && pr.done === pr.all ? 'happy' : '' })}<span>${pr.all === 0 ? 'Nothing due. Rest up!' : pr.done === pr.all ? 'All done. Well played!' : `${pr.all - pr.done} to go ${k === t ? 'today' : 'on this day'}`}</span></div>` : ''}
-    ${B.stoic && ui.q === null && !ui.cats.size && ui.seg === 'all' ? stoicCard() : ''}${body}${!S.hideIdeas && ui.q === null && !ui.cats.size && ui.seg === 'all' ? ideaCard() : ''}`,
+    ${B.stoic && S.stoicOff !== t && ui.q === null && !ui.cats.size && ui.seg === 'all' ? stoicCard() : ''}${body}${!S.hideIdeas && ui.q === null && !ui.cats.size && ui.seg === 'all' ? ideaCard() : ''}`,
     foot: h`<div class="days" data-keep="days">${Array.from({ length: 45 }, (_, i) => C.add(t, i - 44)).map(d => h`<button class="day ${d === k ? 'on' : ''}" data-act="day" data-k="${d}" aria-pressed="${String(d === k)}"><i>${+d.slice(8)}</i><span>${C.DAYS[C.dow(d)].slice(0, 3)}<small>${C.MONTHS[+d.slice(5, 7) - 1].slice(0, 3)} ${d.slice(0, 4)}</small></span></button>`)}</div><span class="vr"></span><button class="rings" data-act="ringtap" aria-label="${pr.done} of ${pr.all} done">${raw(`<svg viewBox="0 0 36 36">${rings}</svg>`)}</button><button class="sq big" data-act="view" aria-label="Change layout">${icon({ grid: 'full', week: 'week', list: 'list' }[B.view])}</button>`,
   };
 }

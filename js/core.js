@@ -44,7 +44,7 @@ export function defaults(todayKey) {
       goal: 1, unit: '', schedule: { type: 'daily', days: [0, 1, 2, 3, 4, 5, 6], times: 3 }, seg: 'any',
       cats: ['fitness', 'health', 'nutrition'], reminders: [], created: todayKey, archived: false, sample: true,
     }],
-    logs: {}, skips: {}, journal: [], freezes: [], badges: {}, tips: {}, hideSetup: false, hideIdeas: false, lastBackup: '',
+    logs: {}, skips: {}, journal: [], freezes: [], badges: {}, tips: {}, hideSetup: false, hideIdeas: false, stoicOff: '', lastBackup: '',
   };
 }
 // Fill in anything an older save or backup doesn't have yet.
