@@ -1,5 +1,5 @@
 // Keeps a copy of the app on the phone so it opens without internet. Change V after editing any file.
-const V = 'my-pixels-2';
+const V = 'my-pixels-3';
 const FILES = ['./', 'index.html', 'css/app.css', 'fonts/pixel.ttf', 'manifest.webmanifest', 'icons/favicon.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png', ...['app', 'ui', 'core', 'store', 'art', 'sound', 'habits', 'left', 'journal', 'analytics', 'settings'].map(f => `js/${f}.js`)];
 addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => skipWaiting())));
 addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('my-pixels-') && x !== V).map(x => caches.delete(x)))).then(() => clients.claim())));

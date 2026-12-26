@@ -69,3 +69,15 @@ test('ideas: unique, valid, varied, and never repeat a habit you have', async ()
   const first = C.nextIdeas(S, 3); assert.equal(new Set(first.map(([g]) => g.group)).size, 3); assert.ok(!first.some(([, i]) => i[0] === 'Drink water'));
   for (const [g, i] of all) if (!C.hasIdea(S, i[0])) S.habits.push(C.ideaHabit(g, i, T)); assert.equal(C.nextIdeas(S, 3).length, 0);
 });
+test('changing a goal or schedule leaves earlier days as they were', () => {
+  const S = mk(), old = S.habits[0]; fill(S, range('2026-12-01', '2026-12-25'));
+  let h = S.habits[0] = C.revise(S, old, { ...old, goal: 8 }, T); assert.equal(h.past.length, 1);
+  assert.equal(C.streaks(S, h, T).now, 25); assert.equal(C.done(S, h, '2026-12-25'), true); S.logs.water[T] = 1; assert.equal(C.done(S, h, T), false);
+  assert.equal(C.revise(S, h, { ...h, goal: 5 }, T).past.length, 1); assert.equal(C.revise(S, h, { ...h, name: 'x' }, T).past.length, 1);
+  h = S.habits[0] = C.revise(S, old, { ...old, schedule: { type: 'weekly', days: [], times: 3 } }, T); const s = C.streaks(S, h, T); assert.equal(s.unit, 'weeks'); assert.ok(s.now <= 1);
+  assert.equal(C.rate(S, [h], '2026-12-01', '2026-12-25', T), 1); assert.equal(C.revise(mk({ created: T }), { ...old, created: T }, { ...old, created: T, goal: 3 }, T).past.length, 0);
+});
+test('fast date maths agrees with the calendar from 1950 to 2059', () => {
+  let k = '1950-01-01'; const d = new Date(1950, 0, 1, 12); for (let i = 0; i < 40000; i++) { assert.equal(k, C.key(d)); assert.equal(C.dow(k), (d.getDay() + 6) % 7); k = C.add(k, 1); d.setDate(d.getDate() + 1); }
+  assert.equal(C.isKey('2026-02-30'), false); assert.equal(C.isKey('2026-02-28'), true); assert.equal(C.isKey('junk'), false);
+});

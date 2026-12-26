@@ -2,7 +2,7 @@ import * as C from './core.js';
 import { S, today, save } from './store.js';
 import { pet, logo, HABIT_ICONS, COLORS } from './art.js';
 import { play } from './sound.js';
-import { $, h, raw, A, HOLD, ON, ui, selDay, go, back, openSheet, closeSheet, sheetHead, ask, toast, mutate, refresh, head, sq, radio, catChips, inCats, grid, habitCell, schedText, fmt, clock, orderedDays, icon } from './ui.js';
+import { $, h, raw, A, HOLD, ON, ui, selDay, go, back, openSheet, closeSheet, sheetHead, ask, toast, mutate, refresh, settle, head, sq, radio, catChips, inCats, grid, habitCell, schedText, fmt, clock, orderedDays, icon } from './ui.js';
 
 export const byId = id => S.habits.find(x => x.id === id);
 const SEG = { morning: 'sun', afternoon: 'cup', evening: 'moon', any: 'alarm' };
@@ -45,8 +45,8 @@ function info(x) {
   return h`<div class="info">${I.streak ? h`<span class="fl" title="Current streak">${icon('flame')}${st.now}${st.unit === 'weeks' ? 'w' : ''}</span>` : ''}<span class="sp"></span>${g.map((p, i) => [i ? sep : '', p])}</div>`;
 }
 function checkBtn(x, k) {
-  const n = C.count(S, x, k), ok = n >= x.goal;
-  return h`<button class="check ${ok ? 'ok' : ''} ${S.settings.checkIcon}" style="--p:${Math.min(100, n / x.goal * 100)}%" data-act="check" data-hold="adjust" data-id="${x.id}" aria-label="${ok ? 'Done' : 'Check in'}: ${x.name}${x.goal > 1 ? `, ${n} of ${x.goal}` : ''}">${x.goal > 1 && !(ok && n === x.goal) ? h`<span>${n}/${x.goal}</span>` : icon('check')}</button>`;
+  const n = C.count(S, x, k), goal = C.goalAt(x, k), ok = n >= goal;
+  return h`<button class="check ${ok ? 'ok' : ''} ${S.settings.checkIcon}" style="--p:${Math.min(100, n / goal * 100)}%" data-act="check" data-hold="adjust" data-id="${x.id}" aria-label="${ok ? 'Done' : 'Check in'}: ${x.name}${goal > 1 ? `, ${n} of ${goal}` : ''}">${goal > 1 && !(ok && n === goal) ? h`<span>${n}/${goal}</span>` : icon('check')}</button>`;
 }
 function cardFor(x, k) {
   const v = S.settings.behavior.view, t = today();
@@ -90,14 +90,14 @@ export function setCount(x, k, n) {
   const after = C.dayProgress(S, k); if (n > was) play(after.all && after.done === after.all && before.done < before.all ? 'success' : 'checkin');
   return was;
 }
-A.check = d => { const x = byId(d.id), k = selDay(), n = C.count(S, x, k), once = x.goal === 1 || S.settings.behavior.tap === 'complete';
-  const next = once ? (n >= x.goal ? 0 : x.goal) : n + 1, was = setCount(x, k, next);
-  if (S.settings.behavior.undo) toast(next === 0 ? `${x.name} cleared` : next >= x.goal ? `${x.name} done` : `${x.name} ${next}/${x.goal}`, ['Undo', () => setCount(x, k, was)]); };
-A.pixel = d => { const x = byId(d.id), n = C.count(S, x, d.k); if (d.k <= today()) setCount(x, d.k, n >= x.goal ? 0 : x.goal === 1 ? 1 : n + 1); };
+A.check = d => { const x = byId(d.id), k = selDay(), n = C.count(S, x, k), goal = C.goalAt(x, k), once = goal === 1 || S.settings.behavior.tap === 'complete';
+  const next = once ? (n >= goal ? 0 : goal) : n + 1, was = setCount(x, k, next);
+  if (S.settings.behavior.undo) toast(next === 0 ? `${x.name} cleared` : next >= goal ? `${x.name} done` : `${x.name} ${next}/${goal}`, ['Undo', () => setCount(x, k, was)]); };
+A.pixel = d => { const x = byId(d.id), n = C.count(S, x, d.k); if (d.k <= today()) setCount(x, d.k, n >= C.goalAt(x, d.k) ? 0 : n + 1); };
 A.step = d => { const x = byId(d.id); setCount(x, d.k, C.count(S, x, d.k) + +d.n); };
 HOLD.adjust = d => A.menu(d);
 A.menu = d => { const k = selDay(); openSheet(() => { const x = byId(d.id); if (!x) return h``; const M = S.settings.menu, n = C.count(S, x, k), sk = C.skipped(S, x, k), it = (on, ic, l, act, cls = '') => on ? h`<button class="line ${cls}" data-act="${act}" data-id="${x.id}" data-k="${k}"><span class="wi">${icon(ic)}${l}</span>${icon('next', 'dimi')}</button>` : '';
-  return h`<div style="--c:${x.color}">${sheetHead(x.name)}<div class="sheet-body"><div class="stepper"><button class="sq" data-act="step" data-n="-1" data-id="${x.id}" data-k="${k}" aria-label="One less" ${n ? '' : raw('disabled')}>${icon('minus')}</button><div><b>${n}<small>/${x.goal}${x.unit ? ' ' + x.unit : ''}</small></b><span class="dim">${k === today() ? 'Today' : fmt(k, { long: 1 })}</span></div><button class="sq" data-act="step" data-n="1" data-id="${x.id}" data-k="${k}" aria-label="One more">${icon('plus')}</button></div>
+  return h`<div style="--c:${x.color}">${sheetHead(x.name)}<div class="sheet-body"><div class="stepper"><button class="sq" data-act="step" data-n="-1" data-id="${x.id}" data-k="${k}" aria-label="One less" ${n ? '' : raw('disabled')}>${icon('minus')}</button><div><b>${n}<small>/${C.goalAt(x, k)}${x.unit ? ' ' + x.unit : ''}</small></b><span class="dim">${k === today() ? 'Today' : fmt(k, { long: 1 })}</span></div><button class="sq" data-act="step" data-n="1" data-id="${x.id}" data-k="${k}" aria-label="One more">${icon('plus')}</button></div>
   ${it(M.calendar, 'calendar', 'Edit past days', 'cal')}${it(M.analytics, 'chart', 'Analytics', 'to-an')}${it(M.journal, 'journal', 'Journal', 'to-jr')}${it(M.skip, 'skip', sk ? 'Undo skip' : 'Skip this day', 'skipday')}${it(M.edit, 'pen', 'Edit habit', 'to-ed')}${it(M.archive, 'archive', 'Archive', 'arch')}${it(M.delete, 'trash', 'Delete', 'del', 'red')}</div></div>`; }); };
 A['to-an'] = d => { ui.an = { type: 'habit', id: d.id }; go('#/analytics'); };
 A['to-jr'] = d => go('#/journal/' + d.id); A['to-ed'] = d => go('#/habit/' + d.id);
@@ -108,7 +108,7 @@ A.del = async d => { const x = byId(d.id); await closeSheet(); ask(`Delete ${x.n
 A.cal = d => { let m = selDay().slice(0, 7); A['cal-m'] = e => { const [y, mo] = m.split('-').map(Number), n = new Date(y, mo - 1 + +e.n, 1, 12); m = C.key(n).slice(0, 7); refresh(); };
   const view = () => { const x = byId(d.id); if (!x) return h``; const t = today(), first = m + '-01', days = new Date(+m.slice(0, 4), +m.slice(5), 0).getDate(), lead = C.diff(C.weekOf(S, first), first);
     return h`<div style="--c:${x.color}">${sheetHead(x.name)}<div class="sheet-body"><div class="calh"><button class="sq" data-act="cal-m" data-n="-1" aria-label="Previous month">${icon('back')}</button><b>${C.MONTHS[+m.slice(5) - 1]} ${m.slice(0, 4)}</b><button class="sq" data-act="cal-m" data-n="1" aria-label="Next month" ${m >= t.slice(0, 7) ? raw('disabled') : ''}>${icon('next')}</button></div>
-    <div class="cal">${orderedDays().map(i => h`<small>${C.DAYS[i].slice(0, 2)}</small>`)}${Array(lead).fill(h`<span></span>`)}${Array.from({ length: days }, (_, i) => { const k = C.add(first, i), c = habitCell(x)(k); return h`<button class="${c.r >= 1 ? 'on' : c.r ? 'part' : ''} ${!C.onDay(x, k) ? 'off' : ''} ${c.ex ? 'ex' : ''} ${k === t ? 'now' : ''}" ${k > t ? raw('disabled') : ''} data-act="pixel" data-id="${x.id}" data-k="${k}" aria-label="${fmt(k)}: ${c.n} of ${x.goal}">${i + 1}${x.goal > 1 && c.n ? h`<em>${c.n}</em>` : ''}</button>`; })}</div><p class="note">Tap a day to change it${x.goal > 1 ? '. Each tap adds one; tap a finished day to clear it' : ''}.</p></div></div>`; };
+    <div class="cal">${orderedDays().map(i => h`<small>${C.DAYS[i].slice(0, 2)}</small>`)}${Array(lead).fill(h`<span></span>`)}${Array.from({ length: days }, (_, i) => { const k = C.add(first, i), c = habitCell(x)(k); return h`<button class="${c.r >= 1 ? 'on' : c.r ? 'part' : ''} ${!C.onDay(x, k) ? 'off' : ''} ${c.ex ? 'ex' : ''} ${k === t ? 'now' : ''}" ${k > t ? raw('disabled') : ''} data-act="pixel" data-id="${x.id}" data-k="${k}" aria-label="${fmt(k)}: ${c.n} of ${c.goal}">${i + 1}${c.goal > 1 && c.n ? h`<em>${c.n}</em>` : ''}</button>`; })}</div><p class="note">Tap a day to change it${x.goal > 1 ? '. Each tap adds one; tap a finished day to clear it' : ''}.</p></div></div>`; };
   openSheet(view); };
 
 // ---- create / edit ----
@@ -133,7 +133,7 @@ export function editor(id) {
 }
 A.ed = ({ f, v }) => { const s = D.schedule, tog = (a, x) => a.includes(x) ? a.filter(y => y !== x) : [...a, x];
   if (f === 'goal') D.goal = Math.max(1, Math.min(999, D.goal + +v)); else if (f === 'type') s.type = v; else if (f === 'times') s.times = +v; else if (f === 'wd') { const n = tog(s.days, +v); if (n.length) s.days = n; } else if (f === 'cat') D.cats = tog(D.cats, v); else if (f === 'rem') D.reminders.push('09:00'); else if (f === 'unrem') D.reminders.splice(+v, 1); else D[f] = v; refresh(); };
-export function draftInput(el, final) { const f = el.dataset.d; if (f === 'goal') D.goal = Math.max(1, Math.min(999, Math.round(+el.value) || 1)); else if (f === 'rem') { if (el.value) D.reminders[+el.dataset.i] = el.value; } else D[f] = el.value; if (final && (f === 'color' || f === 'goal')) refresh(); }
-A.savehabit = () => { D.name = D.name.trim(); D.desc = D.desc.trim(); D.unit = D.unit.trim(); if (!D.name) { toast('Give your habit a name first'); $('[data-d=name]')?.focus(); return; }
-  D.reminders = [...new Set(D.reminders)].sort(); const x = D; delete x.sample; const i = S.habits.findIndex(y => y.id === x.id); dropDraft(); back('#/habits'); setTimeout(() => { mutate(() => { if (i < 0) S.habits.push(x); else S.habits[i] = x; }); toast(i < 0 ? `${x.name} added` : 'Saved'); }, 60); };
+export function draftInput(el, final) { const f = el.dataset.d; if (f === 'goal') D.goal = Math.max(1, Math.min(999, Math.round(+el.value) || 1)); else if (f === 'rem') { if (el.value) D.reminders[+el.dataset.i] = el.value; } else D[f] = el.value; if (final && f === 'color') refresh(); else if (final && f === 'goal') settle(); }
+A.savehabit = () => { if (!D) return; D.name = D.name.trim(); D.desc = D.desc.trim(); D.unit = D.unit.trim(); if (!D.name) { toast('Give your habit a name first'); $('[data-d=name]')?.focus(); return; }
+  D.reminders = [...new Set(D.reminders)].sort(); let x = D; delete x.sample; const i = S.habits.findIndex(y => y.id === x.id), changed = i >= 0 && (x = C.revise(S, S.habits[i], x, today())).past.length > (S.habits[i].past?.length || 0); dropDraft(); back('#/habits'); setTimeout(() => { mutate(() => { if (i < 0) S.habits.push(x); else S.habits[i] = x; }); toast(i < 0 ? `${x.name} added` : changed ? 'Saved. Earlier days keep their old goal.' : 'Saved'); }, 60); };
 export const dropDraft = () => { D = null; Dfor = null; };

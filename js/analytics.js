@@ -47,7 +47,7 @@ export function analytics() {
   const months = C.MONTHS.map((m, i) => ({ l: m[0], full: m, v: C.rate(S, s.hs, `${y}-${String(i + 1).padStart(2, '0')}-01`, C.key(new Date(y, i + 1, 0, 12)), t) }));
   const wd = Array.from({ length: 7 }, (_, i) => (i + S.settings.weekStart) % 7).map(d => ({ l: C.DAYS[d].slice(0, 2), full: C.DAYS[d], v: C.rate(S, s.hs, from, to, t, k => C.dow(k) === d) }));
   return { head: hd, main: h`<div class="stack" style="--c:${s.color}"><div class="card habit"><div class="top"><span class="ic">${icon(s.icon)}</span><span class="tx"><b>${s.name}</b><span>${s.sub ?? `${s.hs.length} habit${s.hs.length === 1 ? '' : 's'}`}</span></span><button class="xx" data-act="anshare" aria-label="Share as picture">${icon('share')}</button></div></div>
-    <div class="card gpad">${grid(cell, { from, to, tips: (k, v) => `${fmt(k)}: ${k > t ? 'still to come' : hab ? `${v.n}/${x.goal}` : v.of ? `${v.n} of ${v.of}` : 'nothing due'}` })}</div>
+    <div class="card gpad">${grid(cell, { from, to, tips: (k, v) => `${fmt(k)}: ${k > t ? 'still to come' : hab ? `${v.n}/${v.goal}` : v.of ? `${v.n} of ${v.of}` : 'nothing due'}` })}</div>
     <div class="tiles">${tiles.map(([n, l, ic]) => h`<div class="card tile">${icon(ic)}<b>${n}</b><span>${l}</span></div>`)}</div>
     ${milestoneCard()}${hab ? strengthCard(x) : ''}
     <section class="card pad"><div class="card-h"><h2>Kept by month</h2><span class="dim">${y} · ${pct(C.rate(S, s.hs, from, to, t))}</span></div>${bars(months, `Share of scheduled days kept each month of ${y}`)}</section>

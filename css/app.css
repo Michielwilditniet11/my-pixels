@@ -1,5 +1,5 @@
 @font-face { font-family: Pixel; src: url(../fonts/pixel.ttf); font-display: block; }
-:root { --bg: #f2f2f2; --card: #fff; --line: #d9d9d9; --hair: #ececec; --ink: #050505; --dim: #757575; --btn: #ededed; --dark: #1a1a1a; --onDark: #fff; --track: #dcdcdc; --cell: #d6d6d6; --c: #4fafe2; --tint: color-mix(in srgb, var(--c) 21%, var(--card)); --red: #c43c3d; color-scheme: light; }
+:root { --bg: #f2f2f2; --card: #fff; --line: #d9d9d9; --hair: #ececec; --ink: #050505; --dim: #6b6b6b; --btn: #ededed; --dark: #1a1a1a; --onDark: #fff; --track: #dcdcdc; --cell: #d6d6d6; --c: #4fafe2; --tint: color-mix(in srgb, var(--c) 21%, var(--card)); --red: #c43c3d; color-scheme: light; }
 [data-theme=dark] { --bg: #0d0d0d; --card: #181818; --line: #333; --hair: #292929; --ink: #f2f2f2; --dim: #9b9b9b; --btn: #2a2a2a; --dark: #f0f0f0; --onDark: #111; --track: #383838; --cell: #2b2b2b; --tint: color-mix(in srgb, var(--c) 22%, var(--card)); --red: #ef7b7b; color-scheme: dark; }
 * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
 [style*="--c:"] { --tint: color-mix(in srgb, var(--c) 21%, var(--card)); }

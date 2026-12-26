@@ -5,7 +5,7 @@ import { $, h, raw, A, ON, ui, go, back, ask, toast, mutate, refresh, head, sq, 
 import { byId } from './habits.js';
 
 const PROMPTS = ['What went well today?', 'What made you smile?', 'What did you learn?', 'What are you grateful for?', 'What would you do differently?', 'What gave you energy?', 'What do you want from tomorrow?'];
-let jsort = 'new', E = null, Efor = null, gone = [], rec = null;
+let leaving = false, jsort = 'new', E = null, Efor = null, gone = [], rec = null;
 const entries = id => S.journal.filter(e => (e.habit || null) === id).sort((a, b) => (b.date + b.ts).localeCompare(a.date + a.ts));
 const locked = () => S.settings.journal.pin && !ui.unlocked;
 const row = e => h`<button class="card entry" data-act="go" data-to="#/journal/${e.habit || 'reflections'}/${e.id}"><div class="eh"><b>${fmt(e.date, { long: 1 })}</b><span class="dim">${e.date.slice(0, 4)}</span>${e.mood != null ? face(e.mood, 24) : ''}</div>${e.text ? h`<p>${e.text}</p>` : ''}${e.photos.length ? h`<div class="ph">${e.photos.slice(0, 4).map(p => h`<img data-photo="${p}" alt="">`)}</div>` : ''}</button>`;
@@ -45,13 +45,13 @@ function editor(id, eid) {
 }
 export const entryInput = el => { if (el.value || el.dataset.e === 'text') E[el.dataset.e] = el.value; };
 A.mood = d => { E.mood = E.mood === +d.v ? null : +d.v; refresh(); };
-export function dropEntry() { rec?.stop(); rec = null; if (E) { const kept = new Set(S.journal.flatMap(e => e.photos)); [...E.photos, ...gone].forEach(p => { if (!kept.has(p)) photos.del(p).catch(() => {}); }); } E = null; Efor = null; gone = []; }
-A.esave = () => { E.text = E.text.trim(); if (!E.text && !E.photos.length && E.mood == null) return toast('Write something first'); const e = E, i = S.journal.findIndex(y => y.id === e.id);
+export function dropEntry() { rec?.stop(); rec = null; if (E) { const kept = new Set(S.journal.flatMap(e => e.photos)); [...E.photos, ...gone].forEach(p => { if (!kept.has(p)) photos.del(p).catch(() => {}); }); } E = null; Efor = null; gone = []; leaving = false; }
+A.esave = () => { if (!E || leaving) return; if (E.date > today()) E.date = today(); E.text = E.text.trim(); if (!E.text && !E.photos.length && E.mood == null) return toast('Write something first'); leaving = true; const e = E, i = S.journal.findIndex(y => y.id === e.id);
   if (i < 0) S.journal.push(e); else S.journal[i] = e; back('#/journal'); setTimeout(() => { mutate(() => {}); toast('Saved'); }, 60); };
-A.edel = () => ask('Delete this entry?', 'The text and its photos are removed for good.', 'Delete', () => { const id = E.id; gone.push(...E.photos); S.journal = S.journal.filter(e => e.id !== id); E.photos = []; back('#/journal'); setTimeout(() => mutate(() => {}), 60); });
+A.edel = () => ask('Delete this entry?', 'The text and its photos are removed for good.', 'Delete', () => { if (!E || leaving) return; leaving = true; const id = E.id; gone.push(...E.photos); S.journal = S.journal.filter(e => e.id !== id); E.photos = []; back('#/journal'); setTimeout(() => mutate(() => {}), 60); });
 A.unpic = d => { gone.push(d.id); E.photos = E.photos.filter(p => p !== d.id); refresh(); };
 ON.pics = async el => { for (const f of [...el.files]) { try { const b = await createImageBitmap(f), s = Math.min(1, 1600 / Math.max(b.width, b.height)), c = document.createElement('canvas'); c.width = b.width * s; c.height = b.height * s; c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', .85)), id = C.uid(); await photos.put(id, blob); if (!E) return; E.photos.push(id); } catch { toast('That photo could not be added'); } } refresh(); };
-A.voice = () => { if (rec) { rec.stop(); return; } const R = window.SpeechRecognition || window.webkitSpeechRecognition; rec = new R(); rec.continuous = true; rec.lang = navigator.language;
+A.voice = () => { if (rec) { rec.stop(); return; } const R = window.SpeechRecognition || window.webkitSpeechRecognition; rec = new R(); rec.continuous = !/Android/.test(navigator.userAgent); /* Android repeats words in continuous mode */ rec.lang = navigator.language;
   rec.onresult = e => { if (!E) return; for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) E.text = (E.text ? E.text.trimEnd() + ' ' : '') + e.results[i][0].transcript.trim(); refresh(); };
   rec.onerror = e => { if (e.error !== 'no-speech' && e.error !== 'aborted') toast(e.error === 'not-allowed' ? 'Allow the microphone to dictate' : 'Dictation is not available right now'); }; rec.onend = () => { rec = null; if (E) refresh(); }; try { rec.start(); } catch { rec = null; } refresh(); };
 

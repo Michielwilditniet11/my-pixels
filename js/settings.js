@@ -2,7 +2,7 @@ import * as C from './core.js';
 import { S, today, save, backup, restore, replace, photos } from './store.js';
 import { pet, badge, logo, COLORS, HABIT_ICONS } from './art.js';
 import { CHECKIN, SUCCESS, play } from './sound.js';
-import { $, h, raw, A, ON, ui, go, openSheet, closeSheet, sheetHead, ask, toast, mutate, refresh, head, sq, radio, radios, toggle, card, fmt, clock, schedText, getPath, icon, download, shareFile } from './ui.js';
+import { $, h, raw, A, ON, ui, go, openSheet, closeSheet, sheetHead, ask, toast, mutate, refresh, settle, head, sq, radio, radios, toggle, card, fmt, clock, schedText, getPath, icon, download, shareFile } from './ui.js';
 import { setupSteps, byId } from './habits.js';
 import { leftSettings } from './left.js';
 import { journalSettings } from './journal.js';
@@ -49,7 +49,7 @@ export function settings(page) {
   const [t, body] = PAGES[page]; return { head: head(typeof t === 'function' ? t() : t, '', '#/settings'), main: body() };
 }
 export function badges() {
-  const P = C.progress(S, today()), have = S.badges, y = +today().slice(0, 4), yrs = [...new Set([y, ...Object.keys(have).filter(b => b.startsWith('stamp')).map(b => +b.slice(6, 10))])].sort((a, b) => b - a), m = today().slice(0, 7), n = Math.min(C.STAMP_DAYS, P.months[m] || 0);
+  const P = C.progress(S, today()), have = S.badges, y = +today().slice(0, 4), yrs = [...new Set([y, ...Object.keys(have).filter(b => b.startsWith('stamp:')).map(b => +b.slice(6, 10))])].sort((a, b) => b - a), m = today().slice(0, 7), n = Math.min(C.STAMP_DAYS, P.months[m] || 0);
   return { head: head('Milestones', '', '#/settings'), main: h`<section class="card pad"><div class="fb"><div><h2>Getting started</h2><p class="note">${P.steps.filter(s => s.ok).length}/4 steps</p></div>${badge('start', !!have.start, 64)}</div><hr>${P.steps.map(s => h`<button class="line" data-act="go" data-to="${s.go}"><span class="wi"><i class="tick ${s.ok ? 'on' : ''}">${s.ok ? icon('check') : ''}</i>${s.name}</span></button>`)}</section>
   ${card(`${C.MONTHS[+m.slice(5) - 1]} challenge`, h`<div class="fb"><div class="gw"><span class="bar"><i style="width:${n / C.STAMP_DAYS * 100}%"></i></span><p class="note">${n}/${C.STAMP_DAYS} active days</p></div>${badge('stamp:' + m, !!have['stamp:' + m], 60)}</div>`, { note: `Check in on ${C.STAMP_DAYS} days this month to earn the stamp.` })}
   ${C.SERIES.map(s => card(s.name, h`<div class="won">${s.tiers.map((_, i) => { const id = `${s.id}:${i}`; return h`<figure>${badge(id, !!have[id], 56)}<figcaption>${C.tierName(s, i)}${have[id] ? h`<small>${fmt(have[id])}</small>` : ''}</figcaption></figure>`; })}</div>`, { note: s.about, right: s.id === 'strength' ? P.value.strength.toFixed(0) + '/100' : `${P.value[s.id]} ${s.unit}` }))}
@@ -58,7 +58,7 @@ export function badges() {
 A.snd = d => { mutate(() => { S.settings.sounds[d.k] = d.v; }); play(d.k === 'success' ? 'success' : 'checkin'); };
 ON.vol = el => { mutate(() => { S.settings.sounds.volume = +el.value; }); play('checkin'); };
 ON.num = el => mutate(() => el.dataset.path.split('.').reduce((o, k, i, a) => i === a.length - 1 ? (o[k] = +el.value) : o[k], S));
-ON.life = el => mutate(() => { S.profile.lifespan = Math.max(1, Math.min(130, Math.round(+el.value) || 80)); });
+ON.life = el => { S.profile.lifespan = Math.max(1, Math.min(130, Math.round(+el.value) || 80)); save(); settle(); };
 A.tips = () => { mutate(() => { S.tips = S.tips.installed ? { installed: 1 } : {}; }); go('#/habits'); };
 A.pat = () => { const p = $('.stage .pet'); p?.classList.add('happy'); play('checkin'); setTimeout(() => p?.classList.remove('happy'), 900); };
 A.olock = d => toast(`Locked. Earn: ${d.hint}`);
@@ -89,10 +89,10 @@ export async function tick() {
     const o = { body: x.desc || 'Time to check in', tag: id, icon: 'icons/icon-192.png' }, reg = await navigator.serviceWorker?.getRegistration(); reg ? reg.showNotification(x.name, o) : new Notification(x.name, o); }
   localStorage.setItem('my-pixels-sent', JSON.stringify(sent));
 }
-A.gcal = d => { const x = byId(d.id), r = x.reminders[+d.i].replace(':', ''), k = C.firstDue(x, today()).replace(/-/g, ''), e = String(+r + (r.endsWith('50') || +r.slice(2) > 49 ? 0 : 10)).padStart(4, '0'); const u = new URL('https://calendar.google.com/calendar/render'); u.search = new URLSearchParams({ action: 'TEMPLATE', text: x.name, dates: `${k}T${r}00/${k}T${e}00`, recur: 'RRULE:' + C.rrule(x) }); window.open(u, '_blank', 'noopener'); };
+A.gcal = d => { const x = byId(d.id), r = x.reminders[+d.i].replace(':', ''), k = C.firstDue(x, today()).replace(/-/g, ''), m = Math.min(1439, +r.slice(0, 2) * 60 + +r.slice(2) + 10), e = String(Math.floor(m / 60)).padStart(2, '0') + String(m % 60).padStart(2, '0'); const u = new URL('https://calendar.google.com/calendar/render'); u.search = new URLSearchParams({ action: 'TEMPLATE', text: x.name, dates: `${k}T${r}00/${k}T${e}00`, recur: 'RRULE:' + C.rrule(x) }); window.open(u, '_blank', 'noopener'); };
 A.ics = () => download('my-pixels-reminders.ics', new Blob([C.ics(S, today())], { type: 'text/calendar' }));
 
 // ---- data ----
-A.bk = async () => { try { const b = new Blob([await backup()], { type: 'application/json' }); await shareFile(`my-pixels-${C.key(new Date())}.json`, b, 'My Pixels backup'); mutate(() => { S.lastBackup = C.key(new Date()); }); } catch { toast('The backup could not be made'); } };
-ON.rs = async el => { const f = el.files[0]; if (!f) return; const text = await f.text(); el.value = ''; ask('Replace everything?', `All habits and entries now in the app are replaced by ${f.name}.`, 'Replace', async () => { try { await restore(text); mutate(() => {}); toast('Backup restored'); } catch { toast('That file is not a My Pixels backup. Nothing was changed.'); } }); };
-A.wipe = () => ask('Erase everything?', 'Every habit, check-in, badge, entry and photo is removed for good. Save a backup first if you might want them.', 'Erase', async () => { await photos.clear().catch(() => {}); replace({}); mutate(() => {}); go('#/habits'); });
+A.bk = async () => { try { const b = new Blob([await backup()], { type: 'application/json' }); if (await shareFile(`my-pixels-${C.key(new Date())}.json`, b, 'My Pixels backup')) mutate(() => { S.lastBackup = C.key(new Date()); }); } catch { toast('The backup could not be made'); } };
+ON.rs = async el => { const f = el.files[0]; if (!f) return; const text = await f.text(); el.value = ''; ask('Replace everything?', `All habits and entries now in the app are replaced by ${f.name}.`, 'Replace', async () => { try { await restore(text); ui.cats.clear(); ui.day = null; ui.an = null; mutate(() => {}); toast('Backup restored'); } catch { toast('That file is not a My Pixels backup. Nothing was changed.'); } }); };
+A.wipe = () => ask('Erase everything?', 'Every habit, check-in, badge, entry and photo is removed for good. Save a backup first if you might want them.', 'Erase', async () => { await photos.clear().catch(() => {}); replace({}); ui.cats.clear(); ui.day = null; ui.an = null; mutate(() => {}); go('#/habits'); });

@@ -2,9 +2,14 @@
 const p2 = n => String(n).padStart(2, '0');
 export const key = d => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
 export const date = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d, 12); };
-export const add = (k, n) => { const d = date(k); d.setDate(d.getDate() + n); return key(d); };
-export const diff = (a, b) => Math.round((date(b) - date(a)) / 864e5);
-export const dow = k => (date(k).getDay() + 6) % 7; // Monday = 0
+// Days are counted as whole numbers and remembered, which keeps years of history fast on a phone
+const nums = new Map(), strs = new Map();
+const num = k => { let n = nums.get(k); if (n === undefined) { const [y, m, d] = k.split('-').map(Number); nums.set(k, n = Date.UTC(y, m - 1, d) / 864e5); } return n; };
+const str = n => { let k = strs.get(n); if (!k) strs.set(n, k = new Date(n * 864e5).toISOString().slice(0, 10)); return k; };
+export const isKey = k => typeof k === 'string' && /^(19|2\d)\d\d-\d\d-\d\d$/.test(k) && str(num(k)) === k;
+export const add = (k, n) => str(num(k) + n);
+export const diff = (a, b) => num(b) - num(a);
+export const dow = k => ((num(k) + 3) % 7 + 7) % 7; // Monday = 0, also before 1970
 export const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 export const DAYS = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -55,11 +60,20 @@ export function migrate(saved, base) {
 
 export const todayKey = (S, now = new Date()) => key(new Date(now.getTime() - S.settings.dayStart * 36e5));
 export const count = (S, h, k) => S.logs[h.id]?.[k] || 0;
-export const ratio = (S, h, k) => count(S, h, k) / h.goal;
-export const done = (S, h, k) => count(S, h, k) >= h.goal;
+// A habit's goal or schedule can change. h.past keeps the old rules, so each day is judged by the rule it had then.
+export const ruleAt = (h, k) => { if (h.past) for (const p of h.past) if (k <= p.until) return p; return h; };
+export const goalAt = (h, k) => ruleAt(h, k).goal;
+const shape = r => r.goal + r.schedule.type + (r.schedule.type === 'days' ? [...r.schedule.days].sort() : r.schedule.type === 'weekly' ? r.schedule.times : '');
+export function revise(S, old, next, today) {
+  const until = add(today, -1), past = old.past || [];
+  if (shape(old) === shape(next) || start(S, old) > until || past.at(-1)?.until === until) return { ...next, past };
+  return { ...next, past: [...past, { until, goal: old.goal, schedule: structuredClone(old.schedule) }] };
+}
+export const ratio = (S, h, k) => count(S, h, k) / goalAt(h, k);
+export const done = (S, h, k) => count(S, h, k) >= goalAt(h, k);
 export const frozen = (S, k) => S.freezes.some(f => k >= f.from && (!f.to || k <= f.to));
 export const skipped = (S, h, k) => !!S.skips[h.id]?.[k];
-export const onDay = (h, k) => h.schedule.type !== 'days' || h.schedule.days.includes(dow(k));
+export const onDay = (h, k) => { const s = ruleAt(h, k).schedule; return s.type !== 'days' || s.days.includes(dow(k)); };
 export const excused = (S, h, k) => frozen(S, k) || skipped(S, h, k);
 export function start(S, h) { const ks = Object.keys(S.logs[h.id] || {}); return ks.reduce((a, b) => b < a ? b : a, h.created); }
 export const weekOf = (S, k) => add(k, -((dow(k) - S.settings.weekStart + 7) % 7));
@@ -67,14 +81,16 @@ export const active = S => S.habits.filter(h => !h.archived);
 
 // One entry per thing that can extend or break a streak: a scheduled day, or a whole week for "x per week".
 function units(S, h, today) {
-  const out = [], from = start(S, h);
+  const out = [], weekly = h.schedule.type === 'weekly'; let from = start(S, h);
+  // Weeks and days can't be added up, so a streak starts over when a habit moves between the two
+  for (const p of h.past || []) if ((p.schedule.type === 'weekly') !== weekly && p.until >= from) from = add(p.until, 1);
   if (from > today) return out;
-  if (h.schedule.type === 'weekly') {
+  if (weekly) {
     for (let w = weekOf(S, from); w <= today; w = add(w, 7)) {
       let n = 0, ex = 0;
       for (let i = 0; i < 7; i++) { const k = add(w, i); if (k > today) break; if (done(S, h, k)) n++; else if (excused(S, h, k)) ex++; }
-      const ok = n >= h.schedule.times;
-      out.push({ k: w, ok, open: !ok && add(w, 6) >= today, excused: !ok && n + ex >= h.schedule.times });
+      const r = ruleAt(h, add(w, 6)).schedule, times = r.type === 'weekly' ? r.times : h.schedule.times, ok = n >= times;
+      out.push({ k: w, ok, open: !ok && add(w, 6) >= today, excused: !ok && n + ex >= times });
     }
   } else for (let k = from; k <= today; k = add(k, 1)) {
     const ok = done(S, h, k); if (!ok && !onDay(h, k)) continue;
@@ -97,11 +113,11 @@ export function strength(S, h, today) {
   const pts = []; let s = 0;
   const from = start(S, h); if (from > today) return pts;
   for (let k = from; k <= today; k = add(k, 1)) {
-    let x = null;
-    if (h.schedule.type === 'weekly') {
+    let x = null; const sc = ruleAt(h, k).schedule;
+    if (sc.type === 'weekly') {
       let n = 0; const span = Math.min(7, diff(from, k) + 1);
       for (let i = 0; i < span; i++) if (done(S, h, add(k, -i))) n++;
-      x = Math.min(1, n / Math.max(1, h.schedule.times * span / 7)); if (excused(S, h, k)) x = null;
+      x = Math.min(1, n / Math.max(1, sc.times * span / 7)); if (excused(S, h, k)) x = null;
     } else if (onDay(h, k) || done(S, h, k)) { x = Math.min(1, ratio(S, h, k)); if (x < 1 && (excused(S, h, k) || k === today)) x = x > 0 && k === today ? x : null; }
     if (x !== null) s = s * KEEP + (1 - KEEP) * x;
     pts.push({ k, v: s * 100 });
@@ -115,14 +131,13 @@ export function rate(S, hs, from, to, today, pick = () => true) {
   let due = 0, ok = 0;
   for (const h of hs) {
     const a = start(S, h) > from ? start(S, h) : from, b = to < today ? to : today;
-    if (h.schedule.type === 'weekly') {
-      let days = 0, n = 0;
-      for (let k = a; k <= b; k = add(k, 1)) { if (!pick(k)) continue; const d = done(S, h, k); if (d) n++; if (d || !excused(S, h, k)) days++; }
-      const need = days * h.schedule.times / 7; due += need; ok += Math.min(n, need);
-    } else for (let k = a; k <= b; k = add(k, 1)) {
-      if (!pick(k) || !onDay(h, k)) continue; const d = done(S, h, k);
-      if (!d && (excused(S, h, k) || k === today)) continue; due++; if (d) ok++;
+    let need = 0, n = 0;
+    for (let k = a; k <= b; k = add(k, 1)) {
+      if (!pick(k)) continue; const s = ruleAt(h, k).schedule, d = done(S, h, k);
+      if (s.type === 'weekly') { if (d) n++; if (d || !excused(S, h, k)) need += s.times / 7; continue; }
+      if (!onDay(h, k) || (!d && (excused(S, h, k) || k === today))) continue; due++; if (d) ok++;
     }
+    due += need; ok += Math.min(n, need);
   }
   return due > 0 ? ok / due : null;
 }
@@ -130,7 +145,7 @@ export const total = (S, h) => Object.values(S.logs[h.id] || {}).reduce((a, b) =
 export function dayProgress(S, k) {
   const hs = active(S).filter(h => start(S, h) <= k && (onDay(h, k) || done(S, h, k)) && !excused(S, h, k));
   // "x per week" habits stop counting as due once the week's target is met
-  const due = hs.filter(h => h.schedule.type !== 'weekly' || done(S, h, k) || weekCount(S, h, k) < h.schedule.times);
+  const due = hs.filter(h => { const s = ruleAt(h, k).schedule; return s.type !== 'weekly' || done(S, h, k) || weekCount(S, h, k) < s.times; });
   return { done: due.filter(h => done(S, h, k)).length, all: due.length };
 }
 export function weekCount(S, h, k) { const w = weekOf(S, k); let n = 0; for (let i = 0; i < 7; i++) if (done(S, h, add(w, i))) n++; return n; }

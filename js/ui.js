@@ -19,7 +19,7 @@ export const ui = { day: null, cats: new Set(), q: null, seg: 'all', unlocked: f
 export const selDay = () => ui.day && ui.day <= today() ? ui.day : today();
 
 // ---- navigation ----
-export const route = () => (location.hash.replace(/^#\/?/, '') || 'habits').split('/').map(decodeURIComponent);
+export const route = () => (location.hash.replace(/^#\/?/, '') || 'habits').split('/').map(s => { try { return decodeURIComponent(s); } catch { return s; } });
 const trail = [location.hash];
 export const go = async to => { while (sheets.length) await closeSheet(); if (location.hash !== to) location.hash = to; };
 export const back = parent => { if (trail.length > 1) history.back(); else location.replace(parent); };
@@ -31,15 +31,23 @@ let draw = () => {}; export const onDraw = f => { draw = f; };
 export const refresh = () => { draw(); sheets.at(-1)?.draw(); };
 
 // ---- sheets: the phone's Back button closes them ----
-const sheets = []; let waiters = [];
+const sheets = []; let waiters = [], closing = null;
+// Screens are redrawn after a change; this puts focus back on the same control (keyboards, screen readers, typing)
+export function keepFocus(root) {
+  const f = document.activeElement; if (!f || !root.contains(f) || f === root) return () => {};
+  const at = [...f.attributes].filter(a => a.name === 'id' || (a.name.startsWith('data-') && a.name !== 'data-val')); if (!at.length) return () => {};
+  const sel = f.localName + at.map(a => `[${a.name}="${CSS.escape(a.value)}"]`).join(''), i = [...root.querySelectorAll(sel)].indexOf(f); let pos; try { pos = [f.selectionStart, f.selectionEnd]; } catch {}
+  return () => { const n = root.querySelectorAll(sel)[i]; if (!n || n === document.activeElement) return; n.focus({ preventScroll: true }); if (pos?.[0] != null) try { n.setSelectionRange(...pos); } catch {} };
+}
 export function openSheet(view, { cls = '', onClose } = {}) {
   $('#toasts').replaceChildren();
   const el = document.createElement('div'); el.className = 'sheet-wrap ' + cls;
   el.innerHTML = '<div class="shade" data-act="close"></div><section class="sheet" role="dialog" aria-modal="true" tabindex="-1"></section>';
-  const box = el.lastChild, s = { el, onClose, from: document.activeElement, draw() { const y = $('.sheet-body', box)?.scrollTop || 0; box.innerHTML = view().raw; const b = $('.sheet-body', box); if (b) b.scrollTop = y; hydrate(box); } };
+  const box = el.lastChild, s = { el, onClose, from: document.activeElement, draw() { const y = $('.sheet-body', box)?.scrollTop || 0, focus = keepFocus(box); box.innerHTML = view().raw; const b = $('.sheet-body', box); if (b) b.scrollTop = y; focus(); hydrate(box); } };
   $('#sheets').append(el); sheets.push(s); s.draw(); history.pushState({ sheet: sheets.length }, ''); box.focus({ preventScroll: true }); requestAnimationFrame(() => el.classList.add('in'));
 }
-export const closeSheet = () => sheets.length ? new Promise(ok => { waiters.push(ok); history.back(); }) : Promise.resolve();
+// A second tap while one is closing must not go back twice
+export const closeSheet = () => !sheets.length ? Promise.resolve() : closing ||= new Promise(ok => { waiters.push(() => { closing = null; ok(); }); history.back(); });
 A.close = () => closeSheet();
 addEventListener('popstate', e => {
   while (sheets.length > (e.state?.sheet || 0)) { const s = sheets.pop(); s.el.classList.remove('in'); s.el.inert = true; setTimeout(() => s.el.remove(), 200); s.onClose?.(); s.from?.isConnected && s.from.focus({ preventScroll: true }); }
@@ -48,7 +56,7 @@ addEventListener('popstate', e => {
 addEventListener('keydown', e => { if (e.key === 'Escape' && sheets.length) closeSheet(); });
 export const sheetHead = (title, extra = '') => h`<div class="sheet-head"><h2>${title}</h2>${extra}<button class="sq" data-act="close" aria-label="Close">${icon('x')}</button></div>`;
 export function ask(title, text, yes, fn, danger = true) {
-  A['ask-yes'] = async () => { await closeSheet(); fn(); };
+  let used = false; A['ask-yes'] = async () => { if (used) return; used = true; await closeSheet(); fn(); };
   openSheet(() => h`<div class="dlg">${S.settings.pet.on && S.settings.pet.in.dialogs ? pet(S, today(), { size: 72 }) : ''}<h2>${title}</h2><p>${text}</p><div class="row2"><button class="btn" data-act="close">Cancel</button><button class="btn ${danger ? 'danger' : 'dark'}" data-act="ask-yes">${yes}</button></div></div>`, { cls: 'center' });
 }
 
@@ -75,7 +83,10 @@ function celebrate(ids) {
 export const getPath = p => p.split('.').reduce((o, k) => o?.[k], S);
 export const setPath = (p, v) => { const ks = p.split('.'), l = ks.pop(); ks.reduce((o, k) => o[k] ??= {}, S)[l] = v; };
 A.set = d => mutate(() => setPath(d.path, JSON.parse(d.val)));
-ON.bind = (el) => mutate(() => setPath(el.dataset.path, el.type === 'range' || el.type === 'number' ? +el.value : el.value));
+// Leaving a text field saves it, but waits before redrawing: redrawing at once would swallow the tap that left it
+let pressing = false, timer; addEventListener('pointerdown', () => { pressing = true; }, true); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { pressing = false; }, true);
+export function settle() { clearTimeout(timer); timer = setTimeout(() => { const f = document.activeElement; if (pressing) settle(); else if (f?.matches('input, textarea, select')) f.addEventListener('blur', settle, { once: true }); else mutate(() => {}); }, 60); }
+ON.bind = el => { if (el.type === 'color') return mutate(() => setPath(el.dataset.path, el.value)); setPath(el.dataset.path, el.value); save(); settle(); };
 
 // ---- shared bits ----
 export const head = (title, btns = '', parent) => h`${parent ? h`<button class="sq" data-act="back" data-to="${parent}" aria-label="Back">${icon('back')}</button>` : ''}<h1>${title}</h1><div class="btns">${btns}</div>`;
@@ -108,13 +119,13 @@ export function grid(cell, { from, to, now = today(), sel, tips } = {}) {
   const W = cols * P - 2;
   return h`<div class="grid"><div class="gd" aria-hidden="true">${orderedDays().map(d => h`<span>${C.DAYS[d][0]}</span>`)}</div><div class="gs" ${tips ? raw('data-keep="year"') : ''}>${raw(`<svg width="${W}" height="${7 * P + 14}" viewBox="0 0 ${W} ${7 * P + 14}">${o}<g class="ml">${lines}</g><g class="mt">${months}</g></svg>`)}</div></div>`;
 }
-export const habitCell = x => k => { const n = C.count(S, x, k); return { r: Math.min(1, n / x.goal), over: n > x.goal, off: !C.onDay(x, k) || k < x.created, ex: C.excused(S, x, k), n }; };
+export const habitCell = x => k => { const n = C.count(S, x, k), goal = C.goalAt(x, k); return { goal, r: Math.min(1, n / goal), over: n > goal, off: !C.onDay(x, k) || k < x.created, ex: C.excused(S, x, k), n }; };
 
 export function download(name, blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); }
 export async function shareFile(name, blob, title) {
   const f = new File([blob], name, { type: blob.type });
-  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f], title }); return; } catch (e) { if (e.name === 'AbortError') return; } }
-  download(name, blob); toast('Saved to your downloads');
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f], title }); return true; } catch (e) { if (e.name === 'AbortError') return false; } }
+  download(name, blob); toast('Saved to your downloads'); return true;
 }
 export let hydrate = () => {}; export const onHydrate = f => { hydrate = f; };
 export { icon };
