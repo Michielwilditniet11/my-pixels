@@ -1,0 +1,64 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+import * as C from '../js/core.js';
+const T = '2026-12-26';
+const mk = (o = {}) => { const S = C.defaults(T); Object.assign(S.habits[0], { created: '2026-12-01' }, o); return S; };
+const fill = (S, ks, n = 1) => { S.logs.water ||= {}; ks.forEach(k => S.logs.water[k] = n); };
+const range = (a, b) => { const o = []; for (let k = a; k <= b; k = C.add(k, 1)) o.push(k); return o; };
+
+test('dates cross months, years and clock changes', () => {
+  assert.equal(C.add('2026-12-31', 1), '2027-01-01'); assert.equal(C.add('2028-02-28', 1), '2028-02-29');
+  assert.equal(C.diff('2026-03-01', '2026-04-01'), 31); assert.equal(C.dow('2026-12-26'), 5);
+});
+test('day start keeps late nights on the previous day', () => {
+  const S = mk(); S.settings.dayStart = 4;
+  assert.equal(C.todayKey(S, new Date(2026, 11, 26, 2)), '2026-12-25'); assert.equal(C.todayKey(S, new Date(2026, 11, 26, 4)), '2026-12-26');
+});
+test('an unfinished today does not break a streak, a missed yesterday does', () => {
+  let S = mk(); fill(S, range('2026-12-20', '2026-12-25')); assert.equal(C.streaks(S, S.habits[0], T).now, 6);
+  S = mk(); fill(S, range('2026-12-20', '2026-12-24')); const r = C.streaks(S, S.habits[0], T); assert.equal(r.now, 0); assert.equal(r.best, 5);
+});
+test('freezes and skips protect a streak without adding to it', () => {
+  const S = mk(); fill(S, [...range('2026-12-18', '2026-12-20'), ...range('2026-12-24', T)]);
+  S.freezes = [{ from: '2026-12-21', to: '2026-12-22' }]; S.skips.water = { '2026-12-23': 1 };
+  assert.equal(C.streaks(S, S.habits[0], T).now, 6);
+});
+test('days off the schedule are ignored', () => {
+  const S = mk({ schedule: { type: 'days', days: [0, 2, 4], times: 3 } }); fill(S, ['2026-12-21', '2026-12-23', '2026-12-25']);
+  assert.equal(C.streaks(S, S.habits[0], T).now, 3);
+});
+test('weekly habits count weeks, and the open week does not break them', () => {
+  const S = mk({ created: '2026-12-07', schedule: { type: 'weekly', days: [], times: 2 } }); fill(S, ['2026-12-07', '2026-12-09', '2026-12-14', '2026-12-20', '2026-12-22']);
+  assert.deepEqual(C.streaks(S, S.habits[0], T), { now: 2, best: 2, unit: 'weeks' });
+});
+test('goals above one need the full count', () => {
+  const S = mk({ goal: 8 }); fill(S, ['2026-12-25'], 7); assert.equal(C.done(S, S.habits[0], '2026-12-25'), false);
+  S.logs.water['2026-12-25'] = 8; assert.equal(C.done(S, S.habits[0], '2026-12-25'), true);
+});
+test('strength turns automatic on day 66 and fades after a miss', () => {
+  const S = mk({ created: '2026-10-01' }); const days = range('2026-10-01', C.add('2026-10-01', 65)); fill(S, days);
+  const p = C.strength(S, S.habits[0], days.at(-1)); assert.ok(p.at(-1).v >= 85 && p.at(-2).v < 85, p.at(-1).v + ' ' + p.at(-2).v);
+  assert.equal(C.level(p.at(-1).v).name, 'Automatic'); assert.equal(C.daysToReach(0, 85), 66);
+  const q = C.strength(S, S.habits[0], C.add(days.at(-1), 3)); assert.ok(q.at(-1).v < p.at(-1).v);
+});
+test('completion rate', () => {
+  const S = mk({ created: '2026-12-21' }); fill(S, ['2026-12-21', '2026-12-22']);
+  assert.equal(C.rate(S, S.habits, '2026-12-01', '2026-12-31', T), 2 / 5); assert.equal(C.rate(S, S.habits, '2025-01-01', '2025-12-31', T), null);
+});
+test('badges and outfits', () => {
+  const S = mk(); fill(S, range('2026-12-01', '2026-12-20')); const e = C.earned(S, T);
+  assert.ok(e.includes('stamp:2026-12') && e.includes('streak:0') && e.includes('showing:0') && e.includes('stamps:0')); assert.ok(!e.includes('start'));
+  e.forEach(b => S.badges[b] = T); assert.equal(C.outfitOpen(S, C.OUTFITS.find(o => o.id === 'music')), true); assert.equal(C.outfitOpen(S, C.OUTFITS[1]), false);
+  assert.equal(C.OUTFITS.length, 18);
+});
+test('left matches the reference screenshot: 7 days, 2% on 25 December', () => {
+  const l = C.left(mk(), 'year', new Date(2026, 11, 25, 22, 53)); assert.equal(l.n, 365); assert.equal(l.left, 7); assert.equal(l.pct, 2);
+  assert.equal(C.left(mk(), 'life'), null);
+  const S = mk(); S.profile.birth = '1990-12-27'; S.settings.left.lifeUnit = 'years'; assert.equal(C.left(S, 'life', new Date(2026, 11, 26)).used, 35);
+});
+test('old backups gain new settings and keep their own', () => {
+  const m = C.migrate({ settings: { theme: 'dark' }, habits: [] }, C.defaults(T)); assert.equal(m.settings.theme, 'dark'); assert.equal(m.settings.pet.name, 'Pip'); assert.equal(m.habits.length, 0);
+});
+test('calendar export', () => {
+  const S = mk({ reminders: ['08:30'], name: 'Run, then rest', schedule: { type: 'days', days: [0, 4], times: 3 } }); const s = C.ics(S, T);
+  assert.match(s, /DTSTART:20261228T083000/); assert.match(s, /BYDAY=MO,FR/); assert.match(s, /SUMMARY:Run\\, then rest/);
+});
