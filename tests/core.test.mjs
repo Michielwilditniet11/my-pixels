@@ -62,3 +62,10 @@ test('calendar export', () => {
   const S = mk({ reminders: ['08:30'], name: 'Run, then rest', schedule: { type: 'days', days: [0, 4], times: 3 } }); const s = C.ics(S, T);
   assert.match(s, /DTSTART:20261228T083000/); assert.match(s, /BYDAY=MO,FR/); assert.match(s, /SUMMARY:Run\\, then rest/);
 });
+test('ideas: unique, valid, varied, and never repeat a habit you have', async () => {
+  const { HABIT_ICONS } = await import('../js/art.js'); const S = mk(), all = C.IDEAS.flatMap(g => g.items.map(i => [g, i])), names = all.map(([, i]) => i[0].toLowerCase());
+  assert.equal(new Set(names).size, names.length);
+  for (const [g, i] of all) { const h = C.ideaHabit(g, i, T); assert.ok(HABIT_ICONS.includes(h.icon), h.icon); assert.match(h.color, /^#[0-9a-f]{6}$/); assert.ok(h.name.length <= 40 && h.goal >= 1); assert.ok(S.categories.some(c => c.id === g.cat) || C.IDEA_CATS[g.cat], g.cat); }
+  const first = C.nextIdeas(S, 3); assert.equal(new Set(first.map(([g]) => g.group)).size, 3); assert.ok(!first.some(([, i]) => i[0] === 'Drink water'));
+  for (const [g, i] of all) if (!C.hasIdea(S, i[0])) S.habits.push(C.ideaHabit(g, i, T)); assert.equal(C.nextIdeas(S, 3).length, 0);
+});

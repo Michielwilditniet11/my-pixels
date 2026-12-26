@@ -14,6 +14,18 @@ export const setupSteps = () => [
 ];
 export const wordmark = () => { const c = ['#f4953b', '#d34e4f', '#75c25a', '#4fafe2', '#9a59b5', '#c91487']; return h`<span class="wm" aria-label="My Pixels"><b>MY</b>&nbsp;${[...'PIXELS'].map((l, i) => h`<b style="color:${c[i]}">${l}</b>`)}</span>`; };
 
+const ideaRow = (g, it) => { const [name, desc, ic, color] = it, on = C.hasIdea(S, name), sc = it[4]; return h`<button class="line idea" style="--c:${color}" data-act="addidea" data-name="${name}" ${on ? raw('disabled') : ''} aria-label="${on ? 'Already added' : 'Add'}: ${name}"><i class="mini">${icon(ic)}</i><span>${name}<small>${[desc, sc?.type === 'weekly' ? `${sc.times}x a week` : 'Every day'].filter(Boolean).join(' · ')}</small></span>${icon(on ? 'check' : 'plus')}</button>`; };
+function ideaCard() {
+  const xs = C.nextIdeas(S, 3); if (!xs.length) return '';
+  return h`<section class="card pad ideas"><div class="card-h"><h2>Ideas for you</h2><button class="xx" data-act="hideideas" aria-label="Hide ideas">${icon('x')}</button></div><hr>${xs.map(([g, it]) => ideaRow(g, it))}<button class="btn" data-act="go" data-to="#/ideas">See all ideas</button></section>`;
+}
+export const ideas = () => ({ head: head('Ideas', '', '#/habits'), main: h`<p class="note">Tap one to add it. You can change its goal, days or name afterwards.</p>${C.IDEAS.map(g => h`<section class="card pad"><h2>${g.group}</h2><hr>${g.items.map(it => ideaRow(g, it))}</section>`)}` });
+A.hideideas = () => { mutate(() => { S.hideIdeas = true; }); toast('Hidden. Find them again under New habit.'); };
+A.addidea = d => { for (const g of C.IDEAS) { const it = g.items.find(i => i[0] === d.name); if (!it || C.hasIdea(S, d.name)) continue;
+  const x = C.ideaHabit(g, it, today()), extra = C.IDEA_CATS[g.cat], newCat = extra && !S.categories.some(c => c.id === g.cat);
+  mutate(() => { if (newCat) S.categories.push({ ...extra }); S.habits.push(x); });
+  toast(`${x.name} added`, ['Undo', () => mutate(() => { S.habits = S.habits.filter(y => y.id !== x.id); delete S.logs[x.id]; if (newCat && !S.habits.some(y => y.cats.includes(g.cat))) S.categories = S.categories.filter(c => c.id !== g.cat); })]); return; } };
+
 function list(k) {
   const B = S.settings.behavior, q = (ui.q || '').trim().toLowerCase(), t = today();
   let xs = C.active(S).filter(inCats).filter(x => !q || (x.name + ' ' + x.desc).toLowerCase().includes(q));
@@ -56,7 +68,7 @@ export function habits() {
     ${ui.q !== null ? h`<input class="field" id="q" type="search" placeholder="Search habits" value="${ui.q}" data-live="q" aria-label="Search habits">` : ''}
     ${fz ? h`<button class="card banner" data-act="go" data-to="#/settings/freeze">${icon('snow')}<span>Streaks are frozen</span>${icon('next')}</button>` : ''}
     ${!S.hideSetup && n < 4 ? h`<div class="card setup">${P.on && P.in.home ? pet(S, t, { size: 40 }) : ''}<button class="su" data-act="go" data-to="#/settings/setup"><span>Complete setup</span><span class="bar"><i style="width:${n * 25}%"></i></span></button><div><button class="xx" data-act="hidesetup" aria-label="Hide setup">${icon('x')}</button><b>${n}/4</b></div></div>` : P.on && P.in.home && C.active(S).length ? h`<div class="stroll">${pet(S, t, { size: 40, mood: pr.all && pr.done === pr.all ? 'happy' : '' })}<span>${pr.all === 0 ? 'Nothing due. Rest up!' : pr.done === pr.all ? 'All done. Well played!' : `${pr.all - pr.done} to go ${k === t ? 'today' : 'on this day'}`}</span></div>` : ''}
-    ${body}`,
+    ${body}${!S.hideIdeas && ui.q === null && !ui.cats.size && ui.seg === 'all' ? ideaCard() : ''}`,
     foot: h`<div class="days" data-keep="days">${Array.from({ length: 45 }, (_, i) => C.add(t, i - 44)).map(d => h`<button class="day ${d === k ? 'on' : ''}" data-act="day" data-k="${d}" aria-pressed="${String(d === k)}"><i>${+d.slice(8)}</i><span>${C.DAYS[C.dow(d)].slice(0, 3)}<small>${C.MONTHS[+d.slice(5, 7) - 1].slice(0, 3)} ${d.slice(0, 4)}</small></span></button>`)}</div><span class="vr"></span><button class="rings" data-act="ringtap" aria-label="${pr.done} of ${pr.all} done">${raw(`<svg viewBox="0 0 36 36">${rings}</svg>`)}</button><button class="sq big" data-act="view" aria-label="Change layout">${icon({ grid: 'full', week: 'week', list: 'list' }[B.view])}</button>`,
   };
 }
@@ -107,7 +119,7 @@ export function editor(id) {
   const o = (f, cur, xs) => h`<div class="segs">${xs.map(([v, l]) => h`<button class="${cur === v ? 'on' : ''}" aria-pressed="${String(cur === v)}" data-act="ed" data-f="${f}" data-v="${v}">${l}</button>`)}</div>`;
   return {
     head: head(isNew ? 'New habit' : 'Edit habit', '', '#/habits'),
-    main: h`<div class="form" style="--c:${D.color}"><section class="card pad"><div class="prev"><span class="ic">${icon(D.icon)}</span><input class="field" data-d="name" value="${D.name}" maxlength="40" placeholder="Habit name" aria-label="Habit name" autocomplete="off"></div><input class="field" data-d="desc" value="${D.desc}" maxlength="120" placeholder="Description (optional)" aria-label="Description" autocomplete="off"></section>
+    main: h`<div class="form" style="--c:${D.color}">${isNew ? h`<button class="card row" data-act="go" data-to="#/ideas"><span>Need ideas?</span>${icon('sparkle')}</button>` : ''}<section class="card pad"><div class="prev"><span class="ic">${icon(D.icon)}</span><input class="field" data-d="name" value="${D.name}" maxlength="40" placeholder="Habit name" aria-label="Habit name" autocomplete="off"></div><input class="field" data-d="desc" value="${D.desc}" maxlength="120" placeholder="Description (optional)" aria-label="Description" autocomplete="off"></section>
     <section class="card pad"><h2>Color</h2><hr><div class="sw">${COLORS.map(c => h`<button style="background:${c}" class="${D.color === c ? 'on' : ''}" data-act="ed" data-f="color" data-v="${c}" aria-label="Color ${c}"></button>`)}<label class="any ${COLORS.includes(D.color) ? '' : 'on'}" title="Any color"><input type="color" value="${D.color}" data-d="color" aria-label="Pick any color">${icon('palette')}</label></div></section>
     <section class="card pad"><h2>Icon</h2><hr><div class="ics">${HABIT_ICONS.map(i => h`<button class="${D.icon === i ? 'on' : ''}" data-act="ed" data-f="icon" data-v="${i}" aria-label="${i}">${icon(i)}</button>`)}</div></section>
     <section class="card pad"><h2>Goal per day</h2><hr><div class="goal"><button class="sq" data-act="ed" data-f="goal" data-v="-1" aria-label="Less" ${D.goal > 1 ? '' : raw('disabled')}>${icon('minus')}</button><input class="field num" type="number" inputmode="numeric" min="1" max="999" value="${D.goal}" data-d="goal" aria-label="Goal per day"><button class="sq" data-act="ed" data-f="goal" data-v="1" aria-label="More">${icon('plus')}</button><input class="field" data-d="unit" value="${D.unit}" maxlength="12" placeholder="Unit, e.g. ml" aria-label="Unit"></div></section>

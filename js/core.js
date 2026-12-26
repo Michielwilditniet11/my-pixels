@@ -23,7 +23,7 @@ export function defaults(todayKey) {
       notify: { on: false, smart: true, icon: 'square' },
       behavior: { tap: 'add', doneLast: false, hideDone: false, undo: true, group: false, view: 'grid', sort: 'manual' },
       menu: { calendar: true, analytics: true, journal: true, skip: true, edit: true, archive: true, delete: true },
-      pet: { on: true, name: 'Pip', outfit: 'none', activity: 'full', seasonal: 'auto', motion: 'system', in: { home: true, onboarding: true, dialogs: true, toasts: true } },
+      pet: { on: true, look: 'cat', name: 'Pip', outfit: 'none', activity: 'full', seasonal: 'auto', motion: 'system', in: { home: true, onboarding: true, dialogs: true, toasts: true } },
       left: { view: 'year', lifeUnit: 'months', color: '', show: 'left' },
       journal: { prompts: true, moods: true, salt: '', pin: '' },
     },
@@ -39,7 +39,7 @@ export function defaults(todayKey) {
       goal: 1, unit: '', schedule: { type: 'daily', days: [0, 1, 2, 3, 4, 5, 6], times: 3 }, seg: 'any',
       cats: ['fitness', 'health', 'nutrition'], reminders: [], created: todayKey, archived: false, sample: true,
     }],
-    logs: {}, skips: {}, journal: [], freezes: [], badges: {}, tips: {}, hideSetup: false, lastBackup: '',
+    logs: {}, skips: {}, journal: [], freezes: [], badges: {}, tips: {}, hideSetup: false, hideIdeas: false, lastBackup: '',
   };
 }
 // Fill in anything an older save or backup doesn't have yet.
@@ -191,6 +191,31 @@ export function outfitOpen(S, o) {
   return Object.keys(S.badges).some(b => b.startsWith('stamp:') && +b.slice(-2) === o.need);
 }
 export function outfitHint(o) { if (typeof o.need === 'number') return `${MONTHS[o.need - 1]} stamp`; const i = badgeInfo(o.need); return o.need === 'start' ? i.name : `${i.name} · ${i.sub}`; }
+
+// ---- Ideas: ready-made habits. This file is public, so nothing personal belongs here. ----
+const daily = { type: 'daily', days: [0, 1, 2, 3, 4, 5, 6], times: 3 }, perWeek = n => ({ ...daily, type: 'weekly', times: n });
+export const IDEA_CATS = { pets: { id: 'pets', name: 'Pets', icon: 'paw', color: '#8a6748' } };
+export const IDEAS = [
+  { group: 'Cat care', cat: 'pets', items: [
+    ['Play with the cat', '10 minutes of chasing something', 'paw', '#cf6b2d'], ['Scoop the litter box', '', 'sparkle', '#2c9f9a'],
+    ['Fresh water for the cat', 'Rinse the bowl and refill it', 'bowl', '#4fafe2'], ['Brush the cat', 'A few minutes is plenty', 'heart', '#c91487', perWeek(2)]] },
+  { group: 'Body', cat: 'health', items: [
+    ['Drink water', 'Tap once per glass', 'drop', '#4fafe2', daily, 8, 'glasses'], ['Go for a walk', '20 minutes or more', 'run', '#25af62'],
+    ['Work out', '', 'dumbbell', '#f4953b', perWeek(3)], ['Stretch', '5 minutes', 'leaf', '#75c25a'], ['Eat fruit or veg', '', 'apple', '#d34e4f']] },
+  { group: 'Mind', cat: 'mind', items: [
+    ['Read', '10 pages', 'book', '#9a59b5'], ['Write a reflection', 'A few lines in the journal', 'journal', '#6c6fc9'],
+    ['Phone away before bed', '30 minutes earlier', 'phoneoff', '#4a4a4a'], ['Go to bed on time', '', 'bed', '#2680bc']] },
+  { group: 'Home', cat: 'home', items: [
+    ['Tidy up', '10 minutes', 'home', '#17a086'], ['Check my spending', '', 'money', '#f5b73c', perWeek(1)], ['Call someone I like', '', 'smile', '#c91487', perWeek(1)]] },
+];
+const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+export const ideaHabit = (g, [name, desc, icon, color, schedule = daily, goal = 1, unit = ''], today) => ({ id: uid(), name, desc, icon, color, goal, unit, schedule: structuredClone(schedule), seg: 'any', cats: [g.cat], reminders: [], created: today, archived: false });
+export const hasIdea = (S, name) => S.habits.some(h => same(h.name, name));
+// One from each group first, then a second from each, so the short list stays varied
+export function nextIdeas(S, n) {
+  const out = []; for (let i = 0; out.length < n && i < 9; i++) for (const g of IDEAS) if (g.items[i] && !hasIdea(S, g.items[i][0])) out.push([g, g.items[i]]);
+  return out.slice(0, n);
+}
 
 // ---- Left ----
 export function left(S, view, now = new Date()) {

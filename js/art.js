@@ -85,6 +85,27 @@ const OUT = {
   leaf: [[8,5,3,1,'#cf6b2d'],[7,6,5,1,'#cf6b2d'],[9,7,1,1,'#8a4a1e'],[9,4,1,1,'#cf6b2d']],
 };
 const BEHIND = new Set(['cape', 'wings']);
+// Two looks on the same canvas, with eyes in the same place, so every outfit fits both.
+const F = '#8a6748', S1 = '#3d312a', W = '#f7f2ea', E = '#a9cf72', IN = '#c98f7c', PAW = '#d9cbb8';
+const LOOKS = {
+  cat: {
+    tail: [[2,12,2,1,F],[1,9,1,3,F],[1,8,1,1,S1],[1,10,1,1,S1],[3,12,1,1,S1]],
+    body: [
+      [4,5,1,1,S1],[4,6,2,1,S1],[4,7,3,1,S1],[15,5,1,1,S1],[14,6,2,1,S1],[13,7,3,1,S1],[5,7,1,1,IN],[14,7,1,1,IN], // ears
+      [4,8,12,8,F],[4,8,12,1,S1],[6,9,1,1,S1],[8,9,1,1,S1],[11,9,1,1,S1],[13,9,1,1,S1],                          // tabby forehead
+      [4,11,1,1,S1],[15,11,1,1,S1],[4,13,2,1,S1],[14,13,2,1,S1],[4,15,2,1,S1],[14,15,2,1,S1],                      // side stripes
+      [9.5,8,1,1,W],[9,9,2,3,W],[8,12,4,2,W],[7,14,6,2,W],                                                        // blaze, muzzle, chest
+      [9,12,2,1,'#a8665a'],[9.5,13,1,.5,S1]],                                                                      // nose, mouth
+    open: [[6,10,2,2,E],[12,10,2,2,E],[6.5,10,1,2,K],[12.5,10,1,2,K]], happy: [[6,11,2,1,K],[12,11,2,1,K]],
+    legs: [[5,16,1,1,F],[7,16,1,1,F],[12,16,1,1,F],[14,16,1,1,F],[5,17,1,1,PAW],[7,17,1,1,PAW],[12,17,1,1,PAW],[14,17,1,1,PAW]],
+  },
+  classic: {
+    tail: [[2,11,2,1,Y],[1,9,1,2,Y],[2,10,1,1,Y]],
+    body: [[4,8,12,8,Y],[4,6,2,2,Y],[14,6,2,2,Y],[5,7,1,1,D],[14,7,1,1,D],[5,12,1,1,'#f08a5d'],[14,12,1,1,'#f08a5d'],[9,12,2,1,K]],
+    open: [[7,10,1,2,K],[12,10,1,2,K]], happy: [[6,11,3,1,K],[6,10,1,1,Y],[11,11,3,1,K]],
+    legs: [[5,16,1,2,Y],[7,16,1,2,Y],[12,16,1,2,Y],[14,16,1,2,Y]],
+  },
+};
 export function seasonal(S, k) {
   const mode = S.settings.pet.seasonal; if (mode === 'off') return null;
   const m = +k.slice(5, 7), d = +k.slice(8), md = m * 100 + d;
@@ -95,12 +116,12 @@ export function seasonal(S, k) {
 export function pet(S, k, { size = 44, outfit, mood = '' } = {}) {
   const P = S.settings.pet, o = outfit ?? (P.outfit !== 'none' ? P.outfit : seasonal(S, k)), wear = OUT[o] ? rects(OUT[o]) : '';
   const act = P.motion === 'reduce' ? 'still' : P.activity;
-  const shut = mood === 'happy' ? [[6,11,3,1,K],[6,10,1,1,Y],[11,11,3,1,K]] : [[7,10,1,2,K],[12,10,1,2,K]];
+  const L = LOOKS[P.look] || LOOKS.cat;
   return { raw: `<svg class="pet pet-${act} ${mood}" width="${size}" height="${size}" viewBox="0 0 20 20" shape-rendering="crispEdges" role="img" aria-label="Pet">
 <rect x="4" y="18" width="12" height="1" fill="currentColor" opacity=".25"/><g class="bob">${BEHIND.has(o) ? wear : ''}
-<g class="tail">${rects([[2,11,2,1,Y],[1,9,1,2,Y],[2,10,1,1,Y]])}</g>${rects([[4,8,12,8,Y],[4,6,2,2,Y],[14,6,2,2,Y],[5,7,1,1,D],[14,7,1,1,D],[5,12,1,1,'#f08a5d'],[14,12,1,1,'#f08a5d'],[9,12,2,1,K]])}
-<g class="eyes">${rects(shut)}</g>${BEHIND.has(o) ? rects(OUT[o].slice(-2)) : wear}</g>
-<g class="legs">${rects([[5,16,1,2,Y],[7,16,1,2,Y],[12,16,1,2,Y],[14,16,1,2,Y]])}</g></svg>` };
+<g class="tail">${rects(L.tail)}</g>${rects(L.body)}
+<g class="eyes">${rects(mood === 'happy' ? L.happy : L.open)}</g>${BEHIND.has(o) ? rects(OUT[o].slice(-2)) : wear}</g>
+<g class="legs">${rects(L.legs)}</g></svg>` };
 }
 
 // ---- Badges: a shape per series, metal per tier, 8x8 pixel emblem ----
