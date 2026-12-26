@@ -110,3 +110,6 @@ input[type=range] { width: 100%; accent-color: var(--ink); height: 36px; } .rem 
 .field:is([type=date], [type=time]) { font-size: 13px; padding: 8px; }
 .idea { justify-content: flex-start; min-height: 50px; } .idea span { flex: 1; } .idea + .idea { border-top: 1px solid var(--hair); } .idea:disabled { opacity: .5; } .ideas .btn { width: 100%; margin-top: 8px; } .ideas .card-h { margin-bottom: -4px; }
 .s-ideas { padding: 11px 10px 20px; gap: 11px; }
+.chip.plain { padding: 0 13px; min-height: 36px; } .read { font-family: Georgia, 'Noto Serif', serif; letter-spacing: 0; quotes: none; } .read.big { font-size: 18px; line-height: 1.6; padding: 10px 0 6px; overflow-wrap: break-word; }
+.stoic { position: relative; width: 100%; display: grid; gap: 8px; padding: 12px 38px 12px 12px; font-size: 12px; } .stoic .read { font-size: 15px; line-height: 1.45; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } .stoic small { color: var(--dim); } .stoic > .i { position: absolute; right: 12px; top: calc(50% - .7em); }
+.s-stoic { padding: 11px 10px 20px; } .pn { width: 100%; margin: 0; flex-wrap: nowrap; }

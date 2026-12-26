@@ -81,3 +81,10 @@ test('fast date maths agrees with the calendar from 1950 to 2059', () => {
   let k = '1950-01-01'; const d = new Date(1950, 0, 1, 12); for (let i = 0; i < 40000; i++) { assert.equal(k, C.key(d)); assert.equal(C.dow(k), (d.getDay() + 6) % 7); k = C.add(k, 1); d.setDate(d.getDate() + 1); }
   assert.equal(C.isKey('2026-02-30'), false); assert.equal(C.isKey('2026-02-28'), true); assert.equal(C.isKey('junk'), false);
 });
+test('daily text: a different real passage each day for over a year', async () => {
+  const { PASSAGES } = await import('../js/stoic.js'), n = PASSAGES.length; assert.ok(n >= 366);
+  assert.equal(new Set(PASSAGES.map(p => p[0])).size, n); assert.equal(new Set(PASSAGES.map(p => p[1])).size, n); assert.equal(PASSAGES[C.passageIndex('2026-12-26', n)][0], '2.1');
+  for (const [id, t] of PASSAGES) { assert.match(id, /^([2-9]|1[0-2])\.\d+$/); assert.match(t, /^["A-Z][\s\S]*[.?!]["']?$/, id); assert.doesNotMatch(t, /[\[\]+*_]|Illustration|Gutenberg|  /, id); assert.ok(t.length > 60 && t.length < 2000, id); }
+  assert.equal(new Set(Array.from({ length: 366 }, (_, i) => C.passageIndex(C.add('2027-01-01', i), n))).size, 366); assert.ok(C.passageIndex('2020-01-01', n) >= 0);
+});
+test('ideas: a long list, each in a real group', () => { assert.ok(C.IDEAS.flatMap(g => g.items).length >= 85); assert.equal(new Set(C.IDEAS.map(g => g.group)).size, C.IDEAS.length); });

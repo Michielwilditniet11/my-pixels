@@ -1,14 +1,14 @@
 import { S, today, sync } from './store.js';
 import { $, h, raw, A, HOLD, ON, ui, route, noteRoute, refresh, onDraw, hydrate, award, mutate, toast, keepFocus, icon } from './ui.js';
-import { habits, ideas, editor, draftInput, dropDraft } from './habits.js';
+import { habits, ideas, stoic, editor, draftInput, dropDraft } from './habits.js';
 import { leftScreen } from './left.js';
 import { journal, entryInput, dropEntry, relock } from './journal.js';
 import { analytics } from './analytics.js';
 import { settings, badges, catInput, tick } from './settings.js';
 
-const SCREENS = { habits, ideas, habit: editor, left: leftScreen, journal, analytics, settings, badges };
+const SCREENS = { habits, ideas, stoic, habit: editor, left: leftScreen, journal, analytics, settings, badges };
 const TABS = [['habits', 'Habits', 'habits'], ['left', 'Left', 'left'], ['journal', 'Journal', 'journal'], ['analytics', 'Analytics', 'chart'], ['settings', 'Settings', 'gear']];
-const owner = { habit: 'habits', ideas: 'habits', badges: 'settings' };
+const owner = { habit: 'habits', ideas: 'habits', stoic: 'habits', badges: 'settings' };
 const TIPS = {
   habits: [['.check', 'Check in', 'Tap when you have done it. Hold to set a number.'], ['.gridtap', 'Your year in pixels', 'Each square is a day. Tap the grid to fix past days.']],
   left: [['.life', 'Time in pixels', 'Dark squares are the time you still have.'], ['#lunit', 'Zoom in or out', 'Switch between your day, week, month, year and life.']],

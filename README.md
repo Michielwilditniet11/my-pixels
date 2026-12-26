@@ -26,4 +26,5 @@ Raise the number in `V` at the top of `sw.js`, or phones keep using the old copy
 - `js/core.js`: streaks, strength, badges and dates (tested: `npm test`)
 - `js/art.js`: icons, pet, outfits and badges
 - `js/habits.js`, `left.js`, `journal.js`, `analytics.js`, `settings.js`: one per screen
+- `js/stoic.js`: the daily Marcus Aurelius texts (George Long's 1862 translation, public domain)
 - `tools/`: draws the font and app icons (`npm run assets`)

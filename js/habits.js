@@ -2,6 +2,7 @@ import * as C from './core.js';
 import { S, today, save } from './store.js';
 import { pet, logo, HABIT_ICONS, COLORS } from './art.js';
 import { play } from './sound.js';
+import { PASSAGES } from './stoic.js';
 import { $, h, raw, A, HOLD, ON, ui, selDay, go, back, openSheet, closeSheet, sheetHead, ask, toast, mutate, refresh, settle, head, sq, radio, catChips, inCats, grid, habitCell, schedText, fmt, clock, orderedDays, icon } from './ui.js';
 
 export const byId = id => S.habits.find(x => x.id === id);
@@ -14,12 +15,24 @@ export const setupSteps = () => [
 ];
 export const wordmark = () => { const c = ['#f4953b', '#d34e4f', '#75c25a', '#4fafe2', '#9a59b5', '#c91487']; return h`<span class="wm" aria-label="My Pixels"><b>MY</b>&nbsp;${[...'PIXELS'].map((l, i) => h`<b style="color:${c[i]}">${l}</b>`)}</span>`; };
 
-const ideaRow = (g, it) => { const [name, desc, ic, color] = it, on = C.hasIdea(S, name), sc = it[4]; return h`<button class="line idea" style="--c:${color}" data-act="addidea" data-name="${name}" ${on ? raw('disabled') : ''} aria-label="${on ? 'Already added' : 'Add'}: ${name}"><i class="mini">${icon(ic)}</i><span>${name}<small>${[desc, sc?.type === 'weekly' ? `${sc.times}x a week` : 'Every day'].filter(Boolean).join(' · ')}</small></span>${icon(on ? 'check' : 'plus')}</button>`; };
+const ideaRow = (g, it) => { const [name, desc, ic, color] = it, on = C.hasIdea(S, name), sc = it[4]; return h`<button class="line idea" style="--c:${color}" data-act="addidea" data-name="${name}" ${on ? raw('disabled') : ''} aria-label="${on ? 'Already added' : 'Add'}: ${name}"><i class="mini">${icon(ic)}</i><span>${name}<small>${[desc, it[5] > 1 && `${it[5]} ${it[6]}`, sc.type === 'weekly' ? `${sc.times}x a week` : sc.type === 'days' ? 'Weekdays' : 'Every day'].filter(Boolean).join(' · ')}</small></span>${icon(on ? 'check' : 'plus')}</button>`; };
 function ideaCard() {
   const xs = C.nextIdeas(S, 3); if (!xs.length) return '';
   return h`<section class="card pad ideas"><div class="card-h"><h2>Ideas for you</h2><button class="xx" data-act="hideideas" aria-label="Hide ideas">${icon('x')}</button></div><hr>${xs.map(([g, it]) => ideaRow(g, it))}<button class="btn" data-act="go" data-to="#/ideas">See all ideas</button></section>`;
 }
-export const ideas = () => ({ head: head('Ideas', '', '#/habits'), main: h`<p class="note">Tap one to add it. You can change its goal, days or name afterwards.</p>${C.IDEAS.map(g => h`<section class="card pad"><h2>${g.group}</h2><hr>${g.items.map(it => ideaRow(g, it))}</section>`)}` });
+export const ideas = () => ({ head: head('Ideas', '', '#/habits'), main: h`<div class="chips" data-keep="chips">${['', ...C.IDEAS.map(g => g.group)].map(g => h`<button class="chip plain ${(ui.ideas || '') === g ? 'on' : ''}" data-act="ideagroup" data-g="${g}" aria-pressed="${String((ui.ideas || '') === g)}">${g || 'All'}</button>`)}</div><p class="note">Tap one to add it. You can change its goal, days or name afterwards.</p>${C.IDEAS.filter(g => !ui.ideas || g.group === ui.ideas).map(g => h`<section class="card pad"><h2>${g.group}</h2><hr>${g.items.map(it => ideaRow(g, it))}</section>`)}` });
+A.ideagroup = d => { ui.ideas = d.g; refresh(); $('#main').scrollTop = 0; };
+
+// ---- today's Marcus Aurelius ----
+const passage = k => { const [id, text] = PASSAGES[C.passageIndex(k, PASSAGES.length)], [b, s] = id.split('.'); return { text, ref: `Meditations, book ${b}, section ${s}` }; };
+const stoicCard = () => h`<button class="card stoic" data-act="stoic"><span class="wi">${icon('book')}<b>Marcus Aurelius</b></span><q class="read">${passage(today()).text}</q><small>Read today’s text</small>${icon('next')}</button>`;
+export function stoic() {
+  const t = today(), k = ui.stoic && ui.stoic < t ? ui.stoic : t, p = passage(k);
+  return { head: head('Marcus Aurelius', '', '#/habits'), main: h`<section class="card pad"><div class="card-h"><h2>${k === t ? 'Today' : fmt(k, { long: 1 })}</h2></div><hr><blockquote class="read big">${p.text}</blockquote><p class="note">${p.ref}</p></section><p class="note">Translated by George Long, 1862. In his older English, thou and thee mean you, and thy means your.</p>`,
+    foot: h`<div class="row2 pn"><button class="btn" data-act="stoicday" data-k="${C.add(k, -1)}">${icon("back")}Earlier</button><button class="btn" data-act="stoicday" data-k="${C.add(k, 1)}" ${k === t ? raw('disabled') : ''}>Later${icon("next")}</button></div>` };
+}
+A.stoic = () => { ui.stoic = null; go('#/stoic'); };
+A.stoicday = d => { ui.stoic = d.k; refresh(); $('#main').scrollTop = 0; };
 A.hideideas = () => { mutate(() => { S.hideIdeas = true; }); toast('Hidden. Find them again under New habit.'); };
 A.addidea = d => { for (const g of C.IDEAS) { const it = g.items.find(i => i[0] === d.name); if (!it || C.hasIdea(S, d.name)) continue;
   const x = C.ideaHabit(g, it, today()), extra = C.IDEA_CATS[g.cat], newCat = extra && !S.categories.some(c => c.id === g.cat);
@@ -68,7 +81,7 @@ export function habits() {
     ${ui.q !== null ? h`<input class="field" id="q" type="search" placeholder="Search habits" value="${ui.q}" data-live="q" aria-label="Search habits">` : ''}
     ${fz ? h`<button class="card banner" data-act="go" data-to="#/settings/freeze">${icon('snow')}<span>Streaks are frozen</span>${icon('next')}</button>` : ''}
     ${!S.hideSetup && n < 4 ? h`<div class="card setup">${P.on && P.in.home ? pet(S, t, { size: 40 }) : ''}<button class="su" data-act="go" data-to="#/settings/setup"><span>Complete setup</span><span class="bar"><i style="width:${n * 25}%"></i></span></button><div><button class="xx" data-act="hidesetup" aria-label="Hide setup">${icon('x')}</button><b>${n}/4</b></div></div>` : P.on && P.in.home && C.active(S).length ? h`<div class="stroll">${pet(S, t, { size: 40, mood: pr.all && pr.done === pr.all ? 'happy' : '' })}<span>${pr.all === 0 ? 'Nothing due. Rest up!' : pr.done === pr.all ? 'All done. Well played!' : `${pr.all - pr.done} to go ${k === t ? 'today' : 'on this day'}`}</span></div>` : ''}
-    ${body}${!S.hideIdeas && ui.q === null && !ui.cats.size && ui.seg === 'all' ? ideaCard() : ''}`,
+    ${B.stoic && ui.q === null && !ui.cats.size && ui.seg === 'all' ? stoicCard() : ''}${body}${!S.hideIdeas && ui.q === null && !ui.cats.size && ui.seg === 'all' ? ideaCard() : ''}`,
     foot: h`<div class="days" data-keep="days">${Array.from({ length: 45 }, (_, i) => C.add(t, i - 44)).map(d => h`<button class="day ${d === k ? 'on' : ''}" data-act="day" data-k="${d}" aria-pressed="${String(d === k)}"><i>${+d.slice(8)}</i><span>${C.DAYS[C.dow(d)].slice(0, 3)}<small>${C.MONTHS[+d.slice(5, 7) - 1].slice(0, 3)} ${d.slice(0, 4)}</small></span></button>`)}</div><span class="vr"></span><button class="rings" data-act="ringtap" aria-label="${pr.done} of ${pr.all} done">${raw(`<svg viewBox="0 0 36 36">${rings}</svg>`)}</button><button class="sq big" data-act="view" aria-label="Change layout">${icon({ grid: 'full', week: 'week', list: 'list' }[B.view])}</button>`,
   };
 }

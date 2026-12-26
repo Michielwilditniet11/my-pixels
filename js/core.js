@@ -26,7 +26,7 @@ export function defaults(todayKey) {
       weekStart: 0, clock24: true, hemisphere: 'north',
       dayStart: 0, segments: { morning: 5, afternoon: 12, evening: 18 },
       notify: { on: false, smart: true, icon: 'square' },
-      behavior: { tap: 'add', doneLast: false, hideDone: false, undo: true, group: false, view: 'grid', sort: 'manual' },
+      behavior: { stoic: true, tap: 'add', doneLast: false, hideDone: false, undo: true, group: false, view: 'grid', sort: 'manual' },
       menu: { calendar: true, analytics: true, journal: true, skip: true, edit: true, archive: true, delete: true },
       pet: { on: true, look: 'cat', name: 'Pip', outfit: 'none', activity: 'full', seasonal: 'auto', motion: 'system', in: { home: true, onboarding: true, dialogs: true, toasts: true } },
       left: { view: 'year', lifeUnit: 'months', color: '', show: 'left' },
@@ -209,28 +209,35 @@ export function outfitHint(o) { if (typeof o.need === 'number') return `${MONTHS
 
 // ---- Ideas: ready-made habits. This file is public, so nothing personal belongs here. ----
 const daily = { type: 'daily', days: [0, 1, 2, 3, 4, 5, 6], times: 3 }, perWeek = n => ({ ...daily, type: 'weekly', times: n });
-export const IDEA_CATS = { pets: { id: 'pets', name: 'Pets', icon: 'paw', color: '#8a6748' } };
+export const IDEA_CATS = Object.fromEntries([['pets', 'Pets', 'paw', '#8a6748'], ['people', 'People', 'smile', '#c91487'], ['money', 'Money', 'piggy', '#25af62'], ['learning', 'Learning', 'book', '#2680bc'], ['work', 'Work', 'target', '#17a086'], ['fun', 'Fun', 'music', '#f4953b']].map(([id, name, icon, color]) => [id, { id, name, icon, color }]));
+const HUES = ['#cf6b2d', '#2c9f9a', '#4fafe2', '#c91487', '#25af62', '#f4953b', '#9a59b5', '#75c25a', '#2680bc', '#d34e4f', '#6c6fc9', '#17a086'];
+// Each idea: name, short hint, icon, and if it isn't once a day: schedule, goal, unit
 export const IDEAS = [
-  { group: 'Cat care', cat: 'pets', items: [
-    ['Play with the cat', '10 minutes of chasing something', 'paw', '#cf6b2d'], ['Scoop the litter box', '', 'sparkle', '#2c9f9a'],
-    ['Fresh water for the cat', 'Rinse the bowl and refill it', 'bowl', '#4fafe2'], ['Brush the cat', 'A few minutes is plenty', 'heart', '#c91487', perWeek(2)]] },
-  { group: 'Body', cat: 'health', items: [
-    ['Drink water', 'Tap once per glass', 'drop', '#4fafe2', daily, 8, 'glasses'], ['Go for a walk', '20 minutes or more', 'run', '#25af62'],
-    ['Work out', '', 'dumbbell', '#f4953b', perWeek(3)], ['Stretch', '5 minutes', 'leaf', '#75c25a'], ['Eat fruit or veg', '', 'apple', '#d34e4f']] },
-  { group: 'Mind', cat: 'mind', items: [
-    ['Read', '10 pages', 'book', '#9a59b5'], ['Write a reflection', 'A few lines in the journal', 'journal', '#6c6fc9'],
-    ['Phone away before bed', '30 minutes earlier', 'phoneoff', '#4a4a4a'], ['Go to bed on time', '', 'bed', '#2680bc']] },
-  { group: 'Home', cat: 'home', items: [
-    ['Tidy up', '10 minutes', 'home', '#17a086'], ['Check my spending', '', 'money', '#f5b73c', perWeek(1)], ['Call someone I like', '', 'smile', '#c91487', perWeek(1)]] },
-];
+  ['Cat care', 'pets', [['Play with the cat', '10 minutes of chasing something', 'paw'], ['Scoop the litter box', '', 'sparkle'], ['Fresh water for the cat', 'Rinse the bowl and refill it', 'bowl'], ['Brush the cat', 'A few minutes is plenty', 'heart', perWeek(2)], ['Cuddle time', 'Phone down, cat on lap', 'smile'], ['Wash the food bowls', '', 'drop'], ['Wash the cat bed or blanket', '', 'bed', perWeek(1)], ['Quick cat health check', 'Eyes, ears, teeth, claws and coat', 'shield', perWeek(1)], ['Hide treats to find', 'Five minutes of hunting', 'star', perWeek(3)]]],
+  ['Stoic practice', 'mind', [['Read Marcus Aurelius', 'Today’s text is on the home screen', 'book'], ['Plan for a hard moment', 'What may go wrong, and how will I act?', 'shield'], ['Evening review', 'What went well? What can I do better?', 'moon'], ['Let one thing go', 'Something I can’t control', 'leaf'], ['Pause before reacting', 'One breath first', 'hourglass'], ['No complaining', '', 'phoneoff'], ['Do one uncomfortable thing', 'Small counts', 'flame', perWeek(3)], ['Do something kind unnoticed', '', 'heart', perWeek(2)]]],
+  ['Movement', 'fitness', [['Go for a walk', '20 minutes or more', 'run'], ['Work out', '', 'dumbbell', perWeek(3)], ['Stretch', '5 minutes', 'leaf'], ['Take the stairs', '', 'flame'], ['Go cycling', '', 'bike', perWeek(2)], ['Go for a run', 'Easy pace is fine', 'run', perWeek(2)], ['Push-ups', '', 'dumbbell', daily, 10, 'reps'], ['Hold a plank', '1 minute', 'hourglass'], ['Stand up every hour', '', 'alarm', daily, 6, 'times']]],
+  ['Food and drink', 'nutrition', [['Drink water', 'Tap once per glass', 'drop', daily, 8, 'glasses'], ['Eat fruit or veg', 'Tap once per portion', 'apple', daily, 5, 'portions'], ['Eat breakfast', '', 'cup'], ['Cook at home', '', 'bowl', perWeek(4)], ['Eat without a screen', 'One meal a day', 'phoneoff'], ['No soft drinks', '', 'drop'], ['No alcohol', '', 'shield'], ['Eat a meal without meat', '', 'leaf', perWeek(2)], ['Plan the week’s meals', '', 'calendar', perWeek(1)]]],
+  ['Sleep', 'health', [['Go to bed on time', '', 'bed'], ['Phone away before bed', '30 minutes earlier', 'phoneoff'], ['Get up at the same time', 'Weekends too', 'alarm'], ['No caffeine after 2 pm', '', 'cup'], ['Read before sleep', 'A few pages on paper', 'moon'], ['No snoozing', '', 'sun']]],
+  ['Self-care', 'health', [['Floss', '', 'tooth'], ['Brush teeth twice', '', 'tooth', daily, 2, 'times'], ['Skin care', '', 'sparkle'], ['Get some daylight', '10 minutes outside in the morning', 'sun'], ['Take vitamins', '', 'pill'], ['Rest my eyes', 'Look far away for a moment', 'hourglass', daily, 3, 'times'], ['Do nothing for 10 minutes', '', 'cup']]],
+  ['Calm mind', 'mind', [['Write a reflection', 'A few lines in the journal', 'journal'], ['Meditate', '5 minutes', 'brain'], ['Three good things', 'Write down what I’m grateful for', 'star'], ['Breathe slowly', '10 deep breaths', 'leaf'], ['Less than 1 hour of social media', '', 'phoneoff'], ['No phone for the first 30 minutes', 'After waking up', 'sun'], ['Time in nature', '', 'globe', perWeek(1)]]],
+  ['Learning', 'learning', [['Read', '10 pages', 'book'], ['Practice a language', '10 minutes', 'globe'], ['Learn something new', 'One article, video or lesson', 'brain'], ['Practice an instrument', '15 minutes', 'music'], ['Write code', '30 minutes', 'code', perWeek(3)], ['Listen to a podcast', '', 'sound', perWeek(2)], ['Write down one thing I learned', '', 'pen']]],
+  ['Work and focus', 'work', [['Pick today’s top 3', '', 'target'], ['Focus without distractions', '25 minutes per round', 'hourglass', daily, 3, 'rounds'], ['Hardest task first', '', 'flame', { ...daily, type: 'days', days: [0, 1, 2, 3, 4] }], ['Take a real lunch break', 'Away from the screen', 'bowl', { ...daily, type: 'days', days: [0, 1, 2, 3, 4] }], ['Clear my inbox', '', 'pen', perWeek(2)], ['Stop work on time', '', 'alarm', { ...daily, type: 'days', days: [0, 1, 2, 3, 4] }], ['Look back at my week', '', 'calendar', perWeek(1)]]],
+  ['Home', 'home', [['Tidy up', '10 minutes', 'home'], ['Make the bed', '', 'bed'], ['Wash the dishes', 'Before going to bed', 'sparkle'], ['Do the laundry', '', 'drop', perWeek(2)], ['Vacuum', '', 'home', perWeek(1)], ['Water the plants', '', 'leaf', perWeek(1)], ['Get rid of one thing', '', 'star', perWeek(1)], ['Take out the trash', '', 'home', perWeek(1)]]],
+  ['Money', 'money', [['Check my spending', '', 'money', perWeek(1)], ['No unneeded purchases', '', 'piggy'], ['Put money aside', '', 'piggy', perWeek(1)], ['Bring lunch from home', '', 'bowl', perWeek(3)], ['Sleep on it before buying', 'Wait a day first', 'moon']]],
+  ['People', 'people', [['Call someone I like', '', 'smile', perWeek(1)], ['Message a friend', '', 'heart', perWeek(2)], ['Give a sincere compliment', '', 'star'], ['Meal together, phones away', '', 'bowl', perWeek(2)], ['Meet up with someone', '', 'user', perWeek(1)], ['Say thank you', 'And mean it', 'smile']]],
+  ['Fun and creative', 'fun', [['Draw or make something', '15 minutes', 'brush', perWeek(2)], ['Take a photo I like', '', 'star'], ['Work on my hobby', '', 'target', perWeek(2)], ['Listen to a whole album', '', 'music', perWeek(1)], ['Try something new', 'A dish, a place, a route', 'globe', perWeek(1)], ['Laugh out loud', '', 'smile']]],
+].map(([group, cat, items], g) => ({ group, cat, items: items.map(([name, desc, icon, schedule = daily, goal, unit], i) => [name, desc, icon, HUES[(g * 5 + i) % HUES.length], schedule, goal, unit]) }));
 const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
 export const ideaHabit = (g, [name, desc, icon, color, schedule = daily, goal = 1, unit = ''], today) => ({ id: uid(), name, desc, icon, color, goal, unit, schedule: structuredClone(schedule), seg: 'any', cats: [g.cat], reminders: [], created: today, archived: false });
 export const hasIdea = (S, name) => S.habits.some(h => same(h.name, name));
 // One from each group first, then a second from each, so the short list stays varied
 export function nextIdeas(S, n) {
-  const out = []; for (let i = 0; out.length < n && i < 9; i++) for (const g of IDEAS) if (g.items[i] && !hasIdea(S, g.items[i][0])) out.push([g, g.items[i]]);
+  const out = []; const most = Math.max(...IDEAS.map(g => g.items.length)); for (let i = 0; out.length < n && i < most; i++) for (const g of IDEAS) if (g.items[i] && !hasIdea(S, g.items[i][0])) out.push([g, g.items[i]]);
   return out.slice(0, n);
 }
+
+// ---- Daily reading: a new passage each day, in book order, starting again after the last ----
+export const passageIndex = (k, n) => ((diff('2026-12-26', k) % n) + n) % n;
 
 // ---- Left ----
 export function left(S, view, now = new Date()) {
